@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/finstack_theme.dart';
 import 'brutal.dart';
+import 'ledger_heading.dart';
 
 class WorkspaceScaffold extends StatelessWidget {
   const WorkspaceScaffold({
@@ -37,31 +38,34 @@ class WorkspaceScaffold extends StatelessWidget {
           Padding(padding: const EdgeInsets.only(right: 14), child: action!),
       ],
     ),
-    body: BrutalGrid(child: body),
+    body: BrutalGrid(
+      child: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 800),
+          child: body,
+        ),
+      ),
+    ),
   );
 }
 
 class WorkspaceIntro extends StatelessWidget {
-  const WorkspaceIntro(this.title, this.description, {super.key});
-
+  const WorkspaceIntro(
+    this.title,
+    this.description, {
+    super.key,
+    required this.icon,
+    required this.color,
+  });
   final String title;
   final String description;
+  final IconData icon;
+  final Color color;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(
-        header: true,
-        child: Text(
-          title.toUpperCase(),
-          style: FinStackType.caption.copyWith(color: FinStackColors.onSurface),
-        ),
-      ),
-      const SizedBox(height: 3),
-      Text(description, style: Theme.of(context).textTheme.bodySmall),
-    ],
-  );
+  Widget build(BuildContext context) =>
+      LedgerHeading(title: title, color: color, icon: icon, note: description);
 }
 
 class WorkspaceTotal extends StatelessWidget {
@@ -72,17 +76,15 @@ class WorkspaceTotal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => BrutalCard(
-    color: FinStackColors.inverseSurface,
-    shadowColor: FinStackColors.brandYellow,
+    color: receiptPaper,
+    shadow: 2,
     padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
     child: Row(
       children: [
         Expanded(
           child: Text(
             label.toUpperCase(),
-            style: FinStackType.caption.copyWith(
-              color: FinStackColors.onInverse,
-            ),
+            style: FinStackType.caption.copyWith(color: lightPalette.onSurface),
           ),
         ),
         const SizedBox(width: 8),
@@ -90,9 +92,7 @@ class WorkspaceTotal extends StatelessWidget {
           child: Text(
             value,
             textAlign: TextAlign.end,
-            style: FinStackType.amount.copyWith(
-              color: FinStackColors.brandYellow,
-            ),
+            style: FinStackType.amount.copyWith(color: lightPalette.onSurface),
           ),
         ),
       ],
@@ -176,7 +176,7 @@ class WorkspaceScheduledCard extends StatelessWidget {
             WorkspaceItemActions(onEdit: onEdit, onRemove: onDelete),
           ],
         ),
-        const SizedBox(height: 8),
+        Divider(color: FinStackColors.outlineVariant, thickness: 1),
         Text(amount, style: FinStackType.amount.copyWith(fontSize: 21)),
         const SizedBox(height: 3),
         Text(detail, style: Theme.of(context).textTheme.bodySmall),
@@ -187,26 +187,34 @@ class WorkspaceScheduledCard extends StatelessWidget {
 }
 
 class WorkspaceSheetTitle extends StatelessWidget {
-  const WorkspaceSheetTitle(this.title, {super.key});
+  const WorkspaceSheetTitle(this.title, {super.key, this.closeLabel = 'Close'});
+  final String closeLabel;
 
   final String title;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Expanded(
-        child: Semantics(
-          header: true,
-          child: Text(title, style: Theme.of(context).textTheme.titleLarge),
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.fromLTRB(12, 5, 4, 5),
+    decoration: brutal(color: ledgerLavender, border: 2, shadow: 0),
+    child: Row(
+      children: [
+        Expanded(
+          child: Semantics(
+            header: true,
+            child: Text(
+              title,
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(color: lightPalette.onSurface),
+            ),
+          ),
         ),
-      ),
-      BrutalIconButton(
-        icon: Icons.close,
-        tooltip: 'Close',
-        size: 32,
-        color: FinStackColors.surface,
-        onPressed: () => Navigator.maybePop(context),
-      ),
-    ],
+        IconButton(
+          icon: Icon(Icons.close, color: lightPalette.onSurface),
+          tooltip: closeLabel,
+          onPressed: () => Navigator.maybePop(context),
+        ),
+      ],
+    ),
   );
 }

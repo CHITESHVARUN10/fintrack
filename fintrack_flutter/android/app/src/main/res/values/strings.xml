@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">FinStack</string>
-    <string name="finstack_widget_description">This month’s income, outflow and saved amount.</string>
+    <string name="finstack_widget_description">This month’s net cash flow. Wider widgets also show income and spending.</string>
+    <string name="widget_net_label">Net this month</string>
+    <string name="widget_income_label">Received</string>
+    <string name="widget_spent_label">Spent</string>
+    <string name="widget_empty_title">Monthly ledger</string>
+    <string name="widget_empty_action">Open FinStack to refresh</string>
 </resources>

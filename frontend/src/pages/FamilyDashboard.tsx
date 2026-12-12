@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import type { FamilyAnalytics } from '../types/api'
-import type { FamilyMember } from '../types'
 import { PageHeader, LoadingBlock } from '../components/ui/PageHeader'
-import { analyticsService, familyService } from '../services/api'
+import { analyticsService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 import { formatCurrency, indiaDateKey } from '../lib/format'
 import { AreaTrend } from '../components/charts/ChartKit'
@@ -12,6 +11,7 @@ import { compactINR } from '../components/charts/chartTheme'
 import { TickDonut, VerticalBars } from '../components/family/WorkspaceCharts'
 import { CATEGORY_SERIES, LINE_COLORS, MODE_COLORS } from '../components/family/workspaceTheme'
 import './family-workspace.css'
+import './family-dashboard.css'
 
 const MODES = ['UPI', 'BANK', 'CASH', 'CARD', 'OTHER'] as const
 
@@ -23,12 +23,36 @@ function monthStartISO() {
   return todayISO().slice(0, 8) + '01'
 }
 
+function calendarMonth(month: string) {
+  const start = new Date(month + '-01T00:00:00Z')
+  const end = new Date(start)
+  end.setUTCMonth(end.getUTCMonth() + 1, 0)
+  return { from: start.toISOString().slice(0, 10), to: end.toISOString().slice(0, 10) }
+}
+
+function quickRange(preset: string) {
+  const to = todayISO()
+  const start = new Date(to + 'T00:00:00Z')
+  if (preset === 'Last month') {
+    start.setUTCDate(0)
+    return calendarMonth(start.toISOString().slice(0, 7))
+  }
+  if (preset === 'Month to date') return { from: to.slice(0, 8) + '01', to }
+  start.setUTCDate(start.getUTCDate() - (preset === 'Last 7 days' ? 6 : 29))
+  return { from: start.toISOString().slice(0, 10), to }
+}
+
+const periodDate = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+function displayDate(value: string) {
+  return periodDate.format(new Date(value + 'T00:00:00Z'))
+}
+
 function shortDayLabel(iso: string) {
   return iso.slice(5)
 }
 
 export function FamilyDashboard() {
-  const { user } = useAuth()
+  const { user, members } = useAuth()
   const familyId = user?.familyAccountId
   const [from, setFrom] = useState(monthStartISO)
   const [to, setTo] = useState(todayISO)
@@ -37,24 +61,20 @@ export function FamilyDashboard() {
   // reset. The request only sends a parameter when something is excluded.
   const [excludedMembers, setExcludedMembers] = useState<string[]>([])
   const [excludedModes, setExcludedModes] = useState<string[]>([])
-  const [members, setMembers] = useState<FamilyMember[]>([])
+  const [category, setCategory] = useState('')
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([])
+  const [request, setRequest] = useState<Record<string, string>>(() => ({ from: monthStartISO(), to: todayISO() }))
   const [data, setData] = useState<FamilyAnalytics | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const requestSeq = useRef(0)
 
-  // Household roster comes from the family endpoint, not the analytics
-  // payload: filtering a member out of the chart must not remove their chip.
   useEffect(() => {
     if (!familyId) return
-    apiClient
-      .get('/families/me')
-      .then((r) => {
-        const familyId = r.data?.family?._id
-        if (!familyId) return null
-        return familyService.members(familyId).then((d) => setMembers(d.members || []))
-      })
+    const controller = new AbortController()
+    apiClient.get('/recipients/categories', { signal: controller.signal })
+      .then(({ data }) => setCategoryOptions(data.categories || []))
       .catch(() => {})
+    return () => controller.abort()
   }, [familyId])
 
   const memberOptions = useMemo(() => {
@@ -67,73 +87,65 @@ export function FamilyDashboard() {
     }))
   }, [members, data])
 
-  // Load once on mount so the page is populated before the user hits Apply.
-  // `loading` already starts true, so the effect only reports the result.
   useEffect(() => {
     if (!familyId) return
-    const seq = ++requestSeq.current
-    analyticsService
-      .family({ from: monthStartISO(), to: todayISO() })
-      .then((res) => {
-        if (seq === requestSeq.current) {
-          setData(res)
-          setError(null)
-        }
-      })
-      .catch(() => {
-        if (seq === requestSeq.current) setError('Could not load family analytics for this range.')
-      })
-      .finally(() => {
-        if (seq === requestSeq.current) setLoading(false)
-      })
-  }, [familyId])
+    let current = true
+    analyticsService.family(request).then(result => {
+      if (current) setData(result)
+    }).catch(() => {
+      if (current) {
+        setData(null)
+        setError('Could not load family analytics. Apply the filters to try again.')
+      }
+    }).finally(() => {
+      if (current) setLoading(false)
+    })
+    return () => { current = false }
+  }, [familyId, request])
 
-  const load = useCallback(async () => {
-    const seq = ++requestSeq.current
+  const chooseRange = (range: { from: string; to: string }) => {
+    setFrom(range.from)
+    setTo(range.to)
+  }
+
+  const allowedMembers = memberOptions.filter(member => !excludedMembers.includes(member.id))
+  const allowedModes = MODES.filter(mode => !excludedModes.includes(mode))
+  const validation = from && to && from > to ? 'Choose an end date on or after the start date.'
+    : from && to && (Date.parse(to) - Date.parse(from)) / 86400000 > 365 ? 'Choose a range of up to one year.'
+    : !allowedModes.length ? 'Select at least one payment mode.'
+    : memberOptions.length && !allowedMembers.length ? 'Select at least one member.' : ''
+
+  const fetchRange = (params: Record<string, string>) => {
     setLoading(true)
     setError(null)
+    setRequest(params)
+  }
+
+  const load = () => {
+    if (validation) return
     const params: Record<string, string> = {}
     if (from) params.from = from
     if (to) params.to = to
-    // The API accepts an allow-list; derive it from what is not excluded.
-    if (excludedMembers.length) {
-      const allowed = memberOptions.map((m) => m.id).filter((id) => !excludedMembers.includes(id))
-      if (allowed.length) params.members = allowed.join(',')
-    }
-    if (excludedModes.length) {
-      const allowed = MODES.filter((m) => !excludedModes.includes(m))
-      if (allowed.length) params.modes = allowed.join(',')
-    }
-    try {
-      const res = await analyticsService.family(params)
-      if (seq !== requestSeq.current) return
-      setData(res)
-    } catch {
-      if (seq === requestSeq.current) setError('Could not load family analytics for this range.')
-    } finally {
-      if (seq === requestSeq.current) setLoading(false)
-    }
-  }, [from, to, excludedMembers, excludedModes, memberOptions])
+    if (category) params.categories = category
+    if (excludedMembers.length && allowedMembers.length) params.members = allowedMembers.map(member => member.id).join(',')
+    if (excludedModes.length) params.modes = allowedModes.join(',')
+    fetchRange(params)
+  }
 
-  const reset = async () => {
-    const start = monthStartISO()
-    const end = todayISO()
-    setFrom(start)
-    setTo(end)
+  const reset = () => {
+    const range = quickRange('Month to date')
+    chooseRange(range)
+    setCategory('')
     setExcludedMembers([])
     setExcludedModes([])
-    const seq = ++requestSeq.current
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await analyticsService.family({ from: start, to: end })
-      if (seq === requestSeq.current) setData(res)
-    } catch {
-      if (seq === requestSeq.current) setError('Could not load family analytics for this range.')
-    } finally {
-      if (seq === requestSeq.current) setLoading(false)
-    }
+    fetchRange(range)
   }
+
+  const month = from && calendarMonth(from.slice(0, 7)).from === from && calendarMonth(from.slice(0, 7)).to === to
+    ? from.slice(0, 7) : ''
+  const categories = Array.from(new Set([...categoryOptions, ...(data?.byCategory || []).map(row => row.category), category])).filter(Boolean).sort()
+  const reportPeriod = request.from && request.to ? displayDate(request.from) + ' – ' + displayDate(request.to)
+    : request.from ? 'From ' + displayDate(request.from) : request.to ? 'Through ' + displayDate(request.to) : 'All dates'
 
   const summary = data?.summary
   const totalSpend = (summary?.actualExpenditurePaise || 0) / 100
@@ -188,7 +200,7 @@ export function FamilyDashboard() {
   const highestDate = data?.highestDay?.date
 
   if (!familyId) return (
-    <div className="fw-page">
+    <div className="fw-page family-report">
       <PageHeader title="Family Dashboard" />
       <div className="fw-card fw-stack">
         <p>Create or join a family to see shared spending.</p>
@@ -198,11 +210,11 @@ export function FamilyDashboard() {
   )
 
   return (
-    <div className="fw-page">
-      <PageHeader
-        title="Family Dashboard"
-        subtitle="Power-BI style analytics over actual expenditure. Filter by time, members, mode."
-      />
+    <div className="fw-page family-report">
+      <header className="family-report-head"><div><h1>Family dashboard</h1>
+        <p>Household spending across members, categories and payment modes.</p></div>
+        <div className="family-period-stamp"><span>Reporting period</span><strong>{reportPeriod}</strong></div>
+      </header>
 
       {error && (
         <div className="fw-status fw-status--error" role="alert">
@@ -211,7 +223,20 @@ export function FamilyDashboard() {
       )}
 
       <div className="fw-flow">
-        <div className="fw-card fw-filterbar">
+        <section className="fw-card family-controls" aria-label="Dashboard filters">
+          <div className="family-period-bar"><h2>Reporting period</h2>
+            <div className="family-presets">{['Month to date', 'Last month', 'Last 7 days', 'Last 30 days'].map(preset => {
+              const range = quickRange(preset)
+              return <button key={preset} type="button" aria-pressed={range.from === from && range.to === to}
+                onClick={() => chooseRange(range)}>{preset}</button>
+            })}</div>
+          </div>
+          <div className="family-dates">
+          <label className="fw-field"><span className="fw-label">Specific month</span>
+            <input type="month" className="fw-input fw-mono" value={month} onChange={event => {
+              if (!event.target.value) chooseRange({ from: '', to: '' })
+              else if (event.target.validity.valid) chooseRange(calendarMonth(event.target.value))
+            }} /></label>
           <label className="fw-field fw-field--date">
             <span className="fw-label">From</span>
             <input className="fw-input fw-mono" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
@@ -221,7 +246,12 @@ export function FamilyDashboard() {
             <input className="fw-input fw-mono" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </label>
 
-          <div className="fw-field" style={{ flex: '1 1 220px' }}>
+          <label className="fw-field"><span id="family-category-label" className="fw-label">Category</span>
+            <select className="fw-input" aria-labelledby="family-category-label" value={category} onChange={event => setCategory(event.target.value)}>
+              <option value="">All categories</option>{categories.map(name => <option key={name}>{name}</option>)}
+            </select></label>
+          </div>
+          <div className="family-breakdowns"><div className="fw-field" style={{ flex: '1 1 220px' }}>
             <span className="fw-label">Members</span>
             <div className="fw-chips">
               {memberOptions.length === 0 && (
@@ -251,7 +281,7 @@ export function FamilyDashboard() {
           </div>
 
           <div className="fw-field" style={{ flex: '1 1 260px' }}>
-            <span className="fw-label">Mode</span>
+            <span className="fw-label">Payment mode</span>
             <div className="fw-chips">
               {MODES.map((mode) => {
                 const active = !excludedModes.includes(mode)
@@ -272,15 +302,18 @@ export function FamilyDashboard() {
             </div>
           </div>
 
+          </div>
+          <div className="family-apply">
+          {validation && <p role="status">{validation}</p>}
           <div className="fw-filterbar__actions">
-            <button type="button" className="fw-btn" onClick={load} disabled={loading}>
-              {loading ? 'LOADING…' : 'APPLY'}
+            <button type="button" className="fw-btn" onClick={load} disabled={loading || !!validation}>
+              {loading ? 'Loading…' : 'Apply filters'}
             </button>
             <button type="button" className="fw-btn fw-btn--white" onClick={reset} disabled={loading}>
-              RESET
+              Reset
             </button>
-          </div>
-        </div>
+          </div></div>
+        </section>
 
         <p
           className="fw-mono"
@@ -290,12 +323,12 @@ export function FamilyDashboard() {
             margin: '0 0 2px',
           }}
         >
-          Only months each member has shared are included in these totals. <Link to="/settings#sharing">Manage month sharing</Link>.
+          Other members’ spending appears for months they have shared. <Link to="/settings#sharing">Manage month sharing</Link>.
         </p>
 
-        {loading && !data && <LoadingBlock label="Loading family analytics…" />}
+        {loading && <LoadingBlock label="Loading family analytics…" />}
 
-        {data && (
+        {data && !loading && (
           <>
             <div className="fw-grid-4">
               <div className="fw-card fw-kpi">
@@ -309,11 +342,11 @@ export function FamilyDashboard() {
               </div>
               <div className="fw-card fw-kpi">
                 <span className="fw-label" style={{ color: 'var(--text-secondary)' }}>
-                  Avg / day
+                  Daily average
                 </span>
                 <div>
                   <div className="fw-kpi__value">{formatCurrency(data.avgDaily || 0)}</div>
-                  <div className="fw-kpi__sub">over range</div>
+                  <div className="fw-kpi__sub">Across the reporting period</div>
                 </div>
               </div>
               <div className="fw-card fw-kpi">
@@ -324,7 +357,7 @@ export function FamilyDashboard() {
                   <div className="fw-kpi__value">
                     {formatCurrency((summary?.internalTransfersPaise || 0) / 100)}
                   </div>
-                  <div className="fw-kpi__sub">not spend</div>
+                  <div className="fw-kpi__sub">Excluded from spending</div>
                 </div>
               </div>
               <div className="fw-card fw-kpi">
@@ -337,6 +370,39 @@ export function FamilyDashboard() {
                     : '—'}
                 </div>
               </div>
+            </div>
+
+            <div className="fw-card fw-stack">
+              <div className="fw-split">
+                <h2 className="fw-card-title">
+                  Monthly income and expenses
+                </h2>
+                <div className="fw-legend">
+                  <span className="fw-legend-item">
+                    <span className="fw-swatch" style={{ background: 'var(--nb-teal)' }} />
+                    Income
+                  </span>
+                  <span className="fw-legend-item">
+                    <span className="fw-swatch" style={{ background: 'var(--nb-pink)' }} />
+                    Expense
+                  </span>
+                </div>
+              </div>
+              {(data.monthlyArea || []).length === 0 ? (
+                <div className="fw-empty">No monthly data in this range.</div>
+              ) : (
+                <AreaTrend
+                  data={data.monthlyArea}
+                  xKey="month"
+                  height={240}
+                  legend={false}
+                  series={[
+                    { key: 'income', name: 'Income', color: LINE_COLORS.income, fill: 'var(--nb-teal)' },
+                    { key: 'expense', name: 'Expense', color: LINE_COLORS.expense, fill: 'var(--nb-pink)' },
+                  ]}
+                  valueFormat={compactINR}
+                />
+              )}
             </div>
 
             <div className="fw-grid-3">
@@ -370,39 +436,6 @@ export function FamilyDashboard() {
                   emptyLabel="No vendor spend in this range."
                 />
               </div>
-            </div>
-
-            <div className="fw-card fw-stack">
-              <div className="fw-split">
-                <h2 className="fw-card-title" style={{ fontSize: 14.5 }}>
-                  Monthly area (income vs expense)
-                </h2>
-                <div className="fw-legend">
-                  <span className="fw-legend-item">
-                    <span className="fw-swatch" style={{ background: 'var(--nb-teal)' }} />
-                    Income
-                  </span>
-                  <span className="fw-legend-item">
-                    <span className="fw-swatch" style={{ background: 'var(--nb-pink)' }} />
-                    Expense
-                  </span>
-                </div>
-              </div>
-              {(data.monthlyArea || []).length === 0 ? (
-                <div className="fw-empty">No monthly data in this range.</div>
-              ) : (
-                <AreaTrend
-                  data={data.monthlyArea}
-                  xKey="month"
-                  height={240}
-                  legend={false}
-                  series={[
-                    { key: 'income', name: 'Income', color: LINE_COLORS.income, fill: 'var(--nb-teal)' },
-                    { key: 'expense', name: 'Expense', color: LINE_COLORS.expense, fill: 'var(--nb-pink)' },
-                  ]}
-                  valueFormat={compactINR}
-                />
-              )}
             </div>
 
             <div className="fw-grid-2">
@@ -500,7 +533,7 @@ export function FamilyDashboard() {
               </div>
 
               <div className="fw-card fw-stack" style={{ gap: 10 }}>
-                <h2 className="fw-card-title">Member × vendor (top)</h2>
+                <h2 className="fw-card-title">Top vendors by member</h2>
                 {(data.byMemberByVendor || []).length === 0 ? (
                   <div className="fw-empty">No member-vendor pairs in this range.</div>
                 ) : (
@@ -523,7 +556,7 @@ export function FamilyDashboard() {
 
             <div className="fw-card">
               <div className="fw-split">
-                <h2 className="fw-card-title" style={{ fontSize: 14.5 }}>
+                <h2 className="fw-card-title">
                   Daily heatmap
                 </h2>
                 <span className="fw-mono" style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/workspace.dart';
 
 /// Generates PDF and Excel reports and hands them to the platform.
@@ -324,6 +325,9 @@ class _ReportsPageState extends State<ReportsPage> {
                   OutlinedButton(
                     style: OutlinedButton.styleFrom(
                       minimumSize: const Size(48, 48),
+                      foregroundColor: file == null
+                          ? lightPalette.onSurface
+                          : FinStackColors.onSurface,
                       backgroundColor: file == null
                           ? FinStackColors.brandYellow
                           : FinStackColors.surface,
@@ -344,24 +348,19 @@ class _ReportsPageState extends State<ReportsPage> {
   Widget build(BuildContext context) {
     return WorkspaceScaffold(
       title: 'Reports',
-      action: const BrutalTag(
-        label: 'Export',
-        color: FinStackColors.accentCyan,
-      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
         children: [
-          const Text(
-            'Choose a report and generate a PDF or Excel file to share or save.',
-            style: TextStyle(fontSize: 12),
+          const LedgerHeading(
+            title: 'Report library',
+            color: ledgerBlue,
+            icon: Icons.file_copy_outlined,
           ),
           const SizedBox(height: 12),
           BrutalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('MONTH / YEAR', style: FinStackType.caption),
-                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(

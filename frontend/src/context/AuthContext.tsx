@@ -27,6 +27,15 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined)
 
+const SESSION_EVENT = 'fintrack-session-changed'
+
+function notifyOtherTabs() {
+  try {
+    // Only a change notification crosses tabs. The server cookie proves identity.
+    localStorage.setItem(SESSION_EVENT, crypto.randomUUID())
+  } catch { /* A new tab still checks the server when storage is unavailable. */ }
+}
+
 // Backend user documents come back with Mongo `_id`; the frontend `User` type
 // uses `id`. Normalize so all call sites keep working unchanged.
 function normalizeUser(raw: unknown): User | null {
@@ -46,6 +55,7 @@ function normalizeUser(raw: unknown): User | null {
 }
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const [sessionVersion, setSessionVersion] = useState(0)
   const [user, setUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(true)
   const [members, setMembers] = useState<FamilyMember[]>([])
@@ -65,7 +75,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('fintrack:session-expired', onSessionExpired)
   }, [])
 
-  // Check the session once on mount via GET /api/auth/me, then load the
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== SESSION_EVENT) return
+      setLoading(true)
+      setSessionVersion(version => version + 1)
+    }
+    window.addEventListener('storage', onStorage)
+    return () => window.removeEventListener('storage', onStorage)
+  }, [])
+
+  // Check the session on mount and after sign-in changes in another tab via GET /api/auth/me, then load the
   // family member list for ANY member of a family (not admin-only) via /families/:id/members
   // so non-admin can also see the full household.
   useEffect(() => {
@@ -118,7 +138,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       })
       .catch(() => {
-        if (!cancelled) setUser(null)
+        if (!cancelled) {
+          setUser(null)
+          setMembers([])
+          setActiveMemberId('')
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -126,10 +150,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [sessionVersion])
 
   const login = async (email: string, password: string) => {
     const res = await apiClient.post('/auth/login', { email, password })
+    notifyOtherTabs()
     const u = normalizeUser(res.data?.user ?? res.data)
     setUser(u)
     if (u) {
@@ -178,6 +203,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = async () => {
     try {
       await apiClient.post('/auth/logout')
+      notifyOtherTabs()
     } finally {
       setUser(null)
       setMembers([])

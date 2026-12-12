@@ -7,6 +7,8 @@ import '../core/format.dart';
 import '../core/spending_statistics.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/workspace.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/spending_breakdown.dart';
 import '../widgets/spending_trend.dart';
 import '../widgets/states.dart';
@@ -338,15 +340,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
           ),
           const SizedBox(height: 14),
           Container(
-            padding: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              border: Border(
-                bottom: BorderSide(
-                  color: FinStackColors.onSurface.withValues(alpha: .16),
-                  width: 1.5,
-                ),
-              ),
-            ),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            decoration: brutal(color: ledgerBlue, border: 1.5, shadow: 0),
             child: Row(
               children: [
                 if (monthMode)
@@ -369,7 +364,8 @@ class _StatisticsPageState extends State<StatisticsPage> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: FinStackType.display,
-                          fontSize: 19,
+                          fontSize: 24,
+                          color: Color(0xff191918),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -384,7 +380,7 @@ class _StatisticsPageState extends State<StatisticsPage> {
                           fontFamilyFallback: _monoFallback,
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
-                          color: FinStackColors.onSurfaceVariant,
+                          color: lightPalette.onSurface,
                         ),
                       ),
                     ],
@@ -798,26 +794,7 @@ class _SpendingFilterSheetState extends State<_SpendingFilterSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            widget.title,
-                            style: const TextStyle(
-                              fontFamily: FinStackType.display,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        BrutalIconButton(
-                          icon: Icons.close,
-                          tooltip: 'Close',
-                          color: FinStackColors.surface,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
-                    ),
+                    WorkspaceSheetTitle(widget.title),
                     const SizedBox(height: 10),
                     TextField(
                       textInputAction: TextInputAction.search,
@@ -1282,7 +1259,9 @@ class _CalendarDay extends StatelessWidget {
                   fontFamilyFallback: _monoFallback,
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: edge ? Colors.white : FinStackColors.onSurface,
+                  color: edge
+                      ? FinStackColors.inkOn(FinStackColors.onSurface)
+                      : FinStackColors.onSurface,
                 ),
               ),
             ),
@@ -1303,7 +1282,6 @@ class SpendingChanges extends StatelessWidget {
     required this.onToggle,
   });
 
-  static const _previousColor = Color(0xFF7B7465);
   static TextStyle get _amountStyle => TextStyle(
     fontFamily: FinStackType.mono,
     fontFamilyFallback: _monoFallback,
@@ -1321,6 +1299,13 @@ class SpendingChanges extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final selectedColor = dark
+        ? const Color(0xFFA99AFF)
+        : FinStackColors.accentPurple;
+    final previousColor = dark
+        ? const Color(0xFFAAA18E)
+        : const Color(0xFF7B7465);
     final maxAmount = changes.fold<int>(
       1,
       (max, row) => math.max(max, math.max(row.current, row.previous)),
@@ -1361,16 +1346,16 @@ class SpendingChanges extends StatelessWidget {
                 ),
               ),
             ),
-            child: const Wrap(
+            child: Wrap(
               spacing: 14,
               runSpacing: 6,
               children: [
                 SpendingChartKey(
-                  color: FinStackColors.accentPurple,
+                  color: selectedColor,
                   label: 'Selected period',
                 ),
                 SpendingChartKey(
-                  color: _previousColor,
+                  color: previousColor,
                   label: 'Previous period',
                 ),
               ],
@@ -1423,7 +1408,7 @@ class SpendingChanges extends StatelessWidget {
                             label: 'Selected period',
                             value: change.current,
                             max: maxAmount,
-                            color: FinStackColors.accentPurple,
+                            color: selectedColor,
                             amountStyle: _amountStyle,
                             amountWidth: amountWidth,
                             amountAboveBar: amountsAboveBars,
@@ -1433,7 +1418,7 @@ class SpendingChanges extends StatelessWidget {
                             label: 'Previous period',
                             value: change.previous,
                             max: maxAmount,
-                            color: _previousColor,
+                            color: previousColor,
                             amountStyle: _amountStyle.copyWith(
                               color: FinStackColors.onSurfaceVariant,
                             ),

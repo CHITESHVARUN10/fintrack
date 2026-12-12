@@ -6,6 +6,7 @@ import '../core/home_widget_service.dart';
 import '../core/theme_mode.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 
 /// App settings: server URL editor (ApiClient.baseUrl + setBaseUrl),
 /// logout via the same authProvider pattern as profile_page.dart, version text.
@@ -59,9 +60,70 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
     children: [
-      Text(
-        'Server, session and app info.',
-        style: Theme.of(context).textTheme.bodySmall,
+      const LedgerHeading(
+        title: 'App preferences',
+        color: ledgerBlue,
+        icon: Icons.tune,
+      ),
+      const SizedBox(height: 13),
+      BrutalCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 9,
+          children: [
+            Text('APPEARANCE', style: FinStackType.caption),
+            Text(
+              'Choose a theme or follow your device settings.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            SegmentedButton<ThemeMode>(
+              segments: const [
+                ButtonSegment(value: ThemeMode.system, label: Text('System')),
+                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+              ],
+              selected: {ref.watch(themeModeProvider)},
+              showSelectedIcon: false,
+              onSelectionChanged: (value) =>
+                  ref.read(themeModeProvider.notifier).setMode(value.first),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 13),
+      BrutalCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 9,
+          children: [
+            Text('HOME SCREEN', style: FinStackType.caption),
+            Text(
+              'See this month’s net cash flow on your home screen. Wider widgets also show income and spending.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: BrutalButton(
+                label: 'Refresh widgets',
+                icon: Icons.widgets_outlined,
+                onPressed: () async {
+                  final refreshed = await FinStackWidgetService.refresh();
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          refreshed
+                              ? 'Home-screen widgets refreshed.'
+                              : 'Could not refresh widgets. Try again.',
+                        ),
+                      ),
+                    );
+                  }
+                },
+              ),
+            ),
+          ],
+        ),
       ),
       const SizedBox(height: 13),
       BrutalCard(
@@ -90,65 +152,6 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
               child: BrutalButton(
                 label: saving ? 'Saving…' : 'Save URL',
                 onPressed: saving ? null : saveUrl,
-              ),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 13),
-      BrutalCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 9,
-          children: [
-            Text('APPEARANCE', style: FinStackType.caption),
-            Text(
-              'Light for daylight, dark for the night ledger, or follow iOS.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            SegmentedButton<ThemeMode>(
-              segments: const [
-                ButtonSegment(
-                  value: ThemeMode.system,
-                  label: Text('System'),
-                ),
-                ButtonSegment(value: ThemeMode.light, label: Text('Light')),
-                ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
-              ],
-              selected: {ref.watch(themeModeProvider)},
-              showSelectedIcon: false,
-              onSelectionChanged: (value) =>
-                  ref.read(themeModeProvider.notifier).setMode(value.first),
-            ),
-          ],
-        ),
-      ),
-      const SizedBox(height: 13),
-      BrutalCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 9,
-          children: [
-            Text('HOME SCREEN', style: FinStackType.caption),
-            Text(
-              'The small and medium widgets show this month’s income, outflow and saved amount.',
-              style: Theme.of(context).textTheme.bodySmall,
-            ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: BrutalButton(
-                label: 'Refresh widgets',
-                icon: Icons.widgets_outlined,
-                onPressed: () async {
-                  await FinStackWidgetService.refresh();
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Home-screen widgets refreshed.'),
-                      ),
-                    );
-                  }
-                },
               ),
             ),
           ],

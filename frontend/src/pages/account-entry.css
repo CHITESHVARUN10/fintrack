@@ -1,0 +1,83 @@
+.account-page {
+  --paper: #f8f6ec;
+  --sheet: #fffdf5;
+  --ink: #191918;
+  --line: #191918;
+  --cover: #bda9f5;
+  --muted: #565449;
+  --input: #fffefa;
+  --gutter: max(5.8vw, calc((100vw - 1360px) / 2));
+  color: var(--ink);
+  background: var(--paper);
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+}
+.account-register { --cover: #ffa286; }
+.account-nav,.account-footer { padding: 18px var(--gutter); display: flex; align-items: center; justify-content: space-between; }
+.account-nav { border-bottom: 2px solid var(--line); font-size: 14px; font-weight: 750; }
+.account-nav > a:last-child span { margin-left: 4px; }
+.account-brand { display: flex; align-items: center; gap: 10px; font: 700 29px/1 var(--font-display); letter-spacing: -.06em; }
+.account-brand img { border-radius: 5px; }
+.account-main { flex: 1; display: grid; place-items: center; padding: clamp(30px,4vw,65px) var(--gutter); }
+.account-spread { display: grid; grid-template-columns: .87fr 1fr; width: min(100%,1030px); border: 2px solid var(--line); box-shadow: 7px 7px var(--line); }
+.account-cover { background: var(--cover); color: #191918; position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: clamp(24px,3vw,48px); border-right: 2px solid var(--line); }
+.account-cover::before { content: ''; position: absolute; z-index: -1; inset: 0; background: radial-gradient(#19191840 .85px, transparent 1px) 0 0 / 13px 13px; }
+.account-cover h2 { font: 700 clamp(48px,5.3vw,83px)/.95 var(--font-display); letter-spacing: -.067em; }
+.account-book { width: 110%; max-width: none; margin: 0 -5%; }
+.account-imprint { border-top: 1.5px solid; padding-top: 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.account-imprint span:first-child { font: 700 17px var(--font-display); letter-spacing: -.04em; }
+.account-imprint span:last-child { font: 600 11px var(--font-mono); }
+.account-form-side { background: var(--sheet); padding: clamp(26px,4vw,58px); display: grid; align-items: center; }
+.account-form h1 { font: 700 clamp(32px,3.3vw,50px)/1.07 var(--font-display); letter-spacing: -.06em; }
+.account-form > p { margin: 10px 0 28px; color: var(--muted); font-size: 15px; line-height: 1.55; }
+.account-field { margin-bottom: 17px; }
+.account-field label { display: block; margin-bottom: 7px; font-size: 14px; font-weight: 800; }
+.account-field input { width: 100%; min-height: 46px; padding: 10px 13px; background: var(--input); border: 1.5px solid var(--line); border-radius: 0; box-shadow: none; color: var(--ink); font: 500 16px var(--font-body); }
+.account-field input[name=password] { padding-right: 48px; }
+.account-field input::placeholder { color: var(--muted); }
+.account-submit { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 13px 17px; background: #ffea57; border: 2px solid #191918; color: #191918; font-weight: 800; box-shadow: 4px 4px var(--line); }
+.account-submit span { font: 24px/1 sans-serif; }
+.account-submit:enabled:hover { transform: translate(2px,2px); box-shadow: 2px 2px var(--line); }
+.account-switch { border-top: 1px dashed var(--muted); margin-top: 26px; padding-top: 18px; font-size: 14px; }
+.account-switch a { text-decoration: underline; text-underline-offset: 3px; font-weight: 800; }
+.account-form small { display: block; margin-top: 12px; color: var(--muted); line-height: 1.5; }
+.account-error { background: #ffd6cb; border: 2px solid #191918; padding: 10px; color: #511b0c; margin: 0 0 18px; }
+.account-footer { font: 500 12px var(--font-mono); border-top: 1px solid var(--line); }
+.account-footer nav { display: flex; gap: 22px; }
+.account-page :focus-visible { outline: 3px solid #9065dc; outline-offset: 3px; }
+.account-page ::selection { background: #c1adff; color: #191918; }
+@media (prefers-reduced-motion: no-preference) {
+  .book-body { animation: book-settle .65s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes book-settle { from { transform: translate(-12px,-26px) rotate(-5deg); } }
+  .account-submit { transition: transform .15s, box-shadow .15s; }
+}
+:is(.dark,[data-theme='dark']) .account-page { --paper: #211f25; --sheet: #2c2930; --input: #211f25; --ink: #faf6e8; --line: #e4decf; --muted: #ccc6b8; }
+@media (max-width: 720px) {
+  .account-main { padding: 26px var(--gutter) 32px; }
+  .account-spread { max-width: 500px; grid-template-columns: 1fr; }
+  .account-cover { flex-direction: row; align-items: center; padding: 16px 24px; border-right: 0; border-bottom: 2px solid var(--line); }
+  .account-cover h2 { font-size: clamp(32px,7vw,45px); }
+  .account-book { width: 105px; margin: 0; }
+  .account-imprint { display: none; }
+  .account-form-side { padding: 25px 23px; }
+  .account-nav { padding-block: 14px; }
+  .account-brand img { width: 32px; height: 32px; }
+}
+.account-main { position: relative; isolation: isolate; }
+.account-margins { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: -1; background: radial-gradient(color-mix(in srgb,var(--ink) 17%,transparent) .75px, transparent 1px) center / 18px 18px; }
+.account-margins svg { position: absolute; height: min(94%,590px); width: clamp(125px,16vw,260px); color: #191918; }
+.margin-left { top: -6%; left: -1.5%; }
+.margin-right { bottom: -8%; right: -1.5%; transform: rotate(180deg); }
+.margin-path { stroke: var(--muted); opacity: .35; }
+.margin-dashes { stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 94; opacity: .7; }
+@media (prefers-reduced-motion: no-preference) {
+  .margin-dashes { animation: account-flow 8s linear infinite; }
+  .margin-coins { animation: account-drift 5s ease-in-out infinite alternate; }
+  .margin-right .margin-coins { animation-delay: -3s; }
+  .account-main:focus-within .account-margins * { animation-play-state: paused; }
+  @keyframes account-flow { to { stroke-dashoffset: -100; } }
+  @keyframes account-drift { to { translate: 0 -8px; } }
+}
+@media (max-width: 720px) { .margin-left { left: -85px; } .margin-right { right: -85px; } }

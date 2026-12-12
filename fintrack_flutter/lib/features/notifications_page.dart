@@ -4,7 +4,7 @@ import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
-import '../widgets/workspace.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 
 /// Mirrors website Notifications.tsx + backend notifications routes:
@@ -123,22 +123,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
         children: [
-          Row(
-            spacing: 10,
-            children: [
-              Expanded(
-                child: WorkspaceIntro(
-                  'Notifications',
-                  unread == 0
-                      ? 'You’re all caught up.'
-                      : '$unread unread alert${unread == 1 ? '' : 's'}.',
-                ),
-              ),
-              BrutalButton(
-                label: 'All read',
-                onPressed: unread == 0 ? null : markAllRead,
-              ),
-            ],
+          LedgerHeading(
+            title: 'Inbox',
+            color: ledgerPeach,
+            icon: Icons.notifications_outlined,
+            period: unread == 0
+                ? 'You’re all caught up.'
+                : '$unread unread alert${unread == 1 ? '' : 's'}',
+            footer: unread == 0
+                ? null
+                : Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: markAllRead,
+                      icon: const Icon(Icons.done_all),
+                      label: const Text('Mark all read'),
+                    ),
+                  ),
           ),
           const SizedBox(height: 13),
           if (items.isEmpty)

@@ -3,6 +3,7 @@ import '../core/api_client.dart';
 import '../core/vendor_name.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
 import 'vendor_detail_page.dart';
@@ -162,6 +163,8 @@ class _VendorsPageState extends State<VendorsPage> {
               const WorkspaceIntro(
                 'Vendor directory',
                 'Teach FinStack what each vendor offers.',
+                icon: Icons.storefront_outlined,
+                color: ledgerPeach,
               ),
               const SizedBox(height: 12),
               TextField(

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../core/api_client.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 
 /// Members screen: family identity, invite code, member list and join
@@ -158,91 +159,77 @@ class _FamilyPageState extends State<FamilyPage> {
     );
   }
 
-  Widget _emptyFamily() => BrutalCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 12,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 12,
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: brutal(
-                color: FinStackColors.accentSurface,
-                border: 2,
-                shadow: 2,
-              ),
-              child: const Icon(Icons.group_add_outlined),
+  Widget _emptyFamily() => LedgerHeading(
+    title: 'Your household',
+    color: reportGreen,
+    icon: Icons.group_add_outlined,
+    note: 'Create a family or join one with an invite code.',
+    footer: widget.onSetup == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(14, 2, 14, 14),
+            child: BrutalButton(
+              label: 'Go to family setup',
+              icon: Icons.arrow_forward,
+              onPressed: widget.onSetup,
             ),
-            const Expanded(
-              child: Text('Create a family or join one with an invite code.'),
-            ),
-          ],
-        ),
-        if (widget.onSetup != null)
-          BrutalButton(
-            label: 'Go to family setup',
-            icon: Icons.arrow_forward,
-            block: true,
-            onPressed: widget.onSetup,
           ),
-      ],
-    ),
   );
 
   List<Widget> _household() {
     final name = '${family?['name'] ?? 'Family'}';
     final code = '${family?['inviteCode'] ?? ''}';
     return [
-      BrutalCard(
-        color: FinStackColors.accentSurface,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(name, style: Theme.of(context).textTheme.titleLarge),
-                  if (code.isNotEmpty) ...[
-                    const SizedBox(height: 9),
-                    Text('INVITE CODE', style: FinStackType.caption),
-                    SelectableText(
-                      code,
-                      style: FinStackType.amount.copyWith(
-                        fontSize: 27,
-                        letterSpacing: 3,
+      LedgerHeading(
+        title: name,
+        icon: Icons.groups_outlined,
+        color: reportGreen,
+        period: '${members.length} member${members.length == 1 ? '' : 's'}',
+        footer: code.isEmpty && !admin
+            ? null
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 10, 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Invite code',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          SelectableText(
+                            code,
+                            style: FinStackType.amount.copyWith(
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    if (admin)
+                      BrutalIconButton(
+                        icon: Icons.sync,
+                        tooltip: 'Rotate invite code',
+                        color: FinStackColors.surface,
+                        size: 34,
+                        onPressed: rotating ? null : rotateCode,
+                      )
+                    else if (code.isNotEmpty)
+                      BrutalIconButton(
+                        icon: Icons.copy_outlined,
+                        tooltip: 'Copy invite code',
+                        color: FinStackColors.surface,
+                        size: 34,
+                        onPressed: () async {
+                          await Clipboard.setData(ClipboardData(text: code));
+                          _snack('Invite code copied');
+                        },
+                      ),
                   ],
-                ],
+                ),
               ),
-            ),
-            if (admin)
-              BrutalIconButton(
-                icon: Icons.sync,
-                tooltip: 'Rotate invite code',
-                color: FinStackColors.surface,
-                size: 34,
-                onPressed: rotating ? null : rotateCode,
-              )
-            else if (code.isNotEmpty)
-              BrutalIconButton(
-                icon: Icons.copy_outlined,
-                tooltip: 'Copy invite code',
-                color: FinStackColors.surface,
-                size: 34,
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: code));
-                  _snack('Invite code copied');
-                },
-              ),
-          ],
-        ),
       ),
       const SizedBox(height: 13),
       BrutalCard(

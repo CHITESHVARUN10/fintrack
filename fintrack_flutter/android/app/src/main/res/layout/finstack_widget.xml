@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/finstack_widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -14,68 +14,38 @@
         android:orientation="horizontal">
 
         <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_width="21dp"
+            android:layout_height="21dp"
+            android:background="@drawable/finstack_widget_chip"
             android:fontFamily="@font/space_grotesk_bold"
-            android:letterSpacing="0.08"
-            android:text="FINSTACK"
-            android:textColor="#F4EEDC"
+            android:gravity="center"
+            android:importantForAccessibility="no"
+            android:includeFontPadding="false"
+            android:text="F"
+            android:textColor="@color/widget_mark_ink"
             android:textSize="13sp" />
 
-        <Space
-            android:layout_width="0dp"
-            android:layout_height="1dp"
-            android:layout_weight="1" />
-
         <TextView
-            android:id="@+id/widget_month"
-            android:layout_width="wrap_content"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:fontFamily="@font/jetbrains_mono_bold"
-            android:text="THIS MONTH"
-            android:textColor="#B7AD97"
-            android:textSize="8sp" />
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:fontFamily="@font/space_grotesk_bold"
+            android:maxLines="1"
+            android:text="@string/app_name"
+            android:textColor="@color/widget_ink"
+            android:textSize="13sp" />
     </LinearLayout>
 
-    <Space
-        android:layout_width="1dp"
-        android:layout_height="8dp" />
-
     <LinearLayout
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="0dp"
+        android:layout_weight="1"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="@drawable/finstack_widget_chip"
-            android:orientation="vertical"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="8dp">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="SAVED"
-                android:textColor="#11110E"
-                android:textSize="8sp" />
-
-            <TextView
-                android:id="@+id/widget_saved"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="—"
-                android:textColor="#11110E"
-                android:textSize="21sp" />
-        </LinearLayout>
-
-        <Space
-            android:layout_width="12dp"
-            android:layout_height="1dp" />
+        android:orientation="horizontal"
+        android:visibility="gone">
 
         <LinearLayout
             android:layout_width="0dp"
@@ -84,52 +54,126 @@
             android:orientation="vertical">
 
             <TextView
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_month"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/widget_muted"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/widget_net"
+                android:layout_width="match_parent"
+                android:layout_height="33dp"
+                android:autoSizeMaxTextSize="27sp"
+                android:autoSizeMinTextSize="11sp"
+                android:autoSizeStepGranularity="1sp"
+                android:autoSizeTextType="uniform"
+                android:ellipsize="end"
                 android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="INCOME"
-                android:textColor="#B7AD97"
-                android:textSize="8sp" />
+                android:gravity="center_vertical"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="24sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/widget_net_label"
+                android:textColor="@color/widget_muted"
+                android:textSize="11sp" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/widget_separator"
+            android:layout_width="1dp"
+            android:layout_height="49dp"
+            android:layout_marginHorizontal="12dp"
+            android:background="@color/widget_rule"
+            android:importantForAccessibility="no"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/widget_details"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:includeFontPadding="false"
+                android:text="@string/widget_income_label"
+                android:textColor="@color/widget_muted"
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/widget_income"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_width="match_parent"
+                android:layout_height="19dp"
+                android:autoSizeMaxTextSize="16sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="—"
-                android:textColor="#F4EEDC"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="15sp" />
 
             <TextView
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="OUTFLOW"
-                android:textColor="#B7AD97"
-                android:textSize="8sp" />
+                android:layout_marginTop="4dp"
+                android:includeFontPadding="false"
+                android:text="@string/widget_spent_label"
+                android:textColor="@color/widget_muted"
+                android:textSize="11sp" />
 
             <TextView
-                android:id="@+id/widget_outflow"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/widget_spent"
+                android:layout_width="match_parent"
+                android:layout_height="19dp"
+                android:autoSizeMaxTextSize="16sp"
+                android:autoSizeMinTextSize="10sp"
+                android:autoSizeTextType="uniform"
                 android:fontFamily="@font/jetbrains_mono_bold"
-                android:text="—"
-                android:textColor="#F4EEDC"
-                android:textSize="13sp" />
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="15sp" />
         </LinearLayout>
     </LinearLayout>
 
-    <Space
-        android:layout_width="1dp"
-        android:layout_height="6dp" />
+    <LinearLayout
+        android:id="@+id/widget_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="vertical">
 
-    <TextView
-        android:id="@+id/widget_updated"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:fontFamily="@font/jetbrains_mono_bold"
-        android:text="Open FinStack to sync"
-        android:textColor="#7A7464"
-        android:textSize="8sp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:fontFamily="@font/space_grotesk_bold"
+            android:includeFontPadding="false"
+            android:text="@string/widget_empty_title"
+            android:textColor="@color/widget_ink"
+            android:textSize="16sp" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="3dp"
+            android:includeFontPadding="false"
+            android:text="@string/widget_empty_action"
+            android:textColor="@color/widget_muted"
+            android:textSize="11sp" />
+    </LinearLayout>
 </LinearLayout>

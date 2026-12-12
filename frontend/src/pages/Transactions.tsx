@@ -11,6 +11,8 @@ import { Icon } from '../components/ui/Icon'
 import { useAuth } from '../context/AuthContext'
 import { LedgerTableScroll, LedgerEmpty, LedgerLoading, LedgerNotice, LedgerOverlay, LedgerPage } from '../components/ledger/LedgerShell'
 
+import './transactions.css'
+
 type Tx = LedgerTransaction
 
 // Request sequence for the ledger query: only the newest response may commit.
@@ -96,6 +98,8 @@ export function Transactions() {
   const [modeFilter, setModeFilter] = useState('')
   const [vendorFilter, setVendorFilter] = useState(() => searchParams.get('vendor') || searchParams.get('q') || '')
   const [memberFilter, setMemberFilter] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(() => Boolean(searchParams.get('vendor')))
+  const filterCount = [modeFilter, vendorFilter, familyView && memberFilter, statusFilter, categoryFilter].filter(Boolean).length
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
   const [detailId, setDetailId] = useState<string | null>(() => searchParams.get('highlight'))
   const [detail, setDetail] = useState<TransactionDetail | null>(null)
@@ -478,7 +482,7 @@ export function Transactions() {
   }
 
   if (!familyId) return (
-    <LedgerPage title="Transactions">
+    <LedgerPage title="Transactions" className="tx-workspace">
       <LedgerEmpty title="Set up your family to use the ledger">
         <Link className="led-btn led-btn-sm" to="/settings#family">Create or join a family</Link>
       </LedgerEmpty>
@@ -488,13 +492,13 @@ export function Transactions() {
   const filtersActive = Boolean(fromDate || toDate || modeFilter || categoryFilter || statusFilter || memberFilter || vendorFilter || q)
 
   return (
-    <LedgerPage
+    <LedgerPage className="tx-workspace"
       title="Transactions"
       action={<button type="button" className="led-btn" onClick={() => {
         amountField.current?.scrollIntoView({ block: 'center' })
         amountField.current?.focus({ preventScroll: true })
-      }}>Add transaction</button>}
-      subtitle="Manual entry + family ledger. Transfers and withdrawals don’t inflate spend."
+      }}><Icon name="add" /> Add transaction</button>}
+      subtitle="Review payments, track spending and reconcile your ledger."
     >
       {actionStatus && <LedgerNotice>{actionStatus}</LedgerNotice>}
       {actionError && !detailId && <LedgerNotice tone="error">{actionError}</LedgerNotice>}
@@ -502,9 +506,42 @@ export function Transactions() {
         {loadError} <button className="led-btn led-btn-white led-btn-sm" onClick={load}>Retry</button>
       </LedgerNotice>}
       {invalidRange && <LedgerNotice tone="error">The end date must be on or after the start date.</LedgerNotice>}
+      {summary && !invalidRange && (
+        <div className="led-grid-4 tx-totals">
+          <div className="led-card-sm led-kpi">
+            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Actual spend</span>
+            <div>
+              <div className="led-kpi-val">{money(summary.actualExpenditurePaise)}</div>
+              <div className="led-kpi-sub">Expenses including cash</div>
+            </div>
+          </div>
+          <div className="led-card-sm led-kpi">
+            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Transfers</span>
+            <div>
+              <div className="led-kpi-val">{money(summary.internalTransfersPaise)}</div>
+              <div className="led-kpi-sub">Excluded from spend</div>
+            </div>
+          </div>
+          <div className="led-card-sm led-kpi">
+            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Withdrawals</span>
+            <div>
+              <div className="led-kpi-val">{money(summary.cashWithdrawalsPaise)}</div>
+              <div className="led-kpi-sub">Cash taken out</div>
+            </div>
+          </div>
+          <div className="led-card-sm led-kpi">
+            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Total movement</span>
+            <div className="led-kpi-val">{money(summary.totalMovementPaise)}</div>
+          </div>
+        </div>
+      )}
+
+      <section className="tx-tools" aria-label="Ledger controls">
       <div className="led-scope-row">
-        <button onClick={() => setFamilyView(false)} className={`led-btn led-btn-sm${!familyView ? '' : ' led-btn-white'}`}>My</button>
-        <button onClick={() => setFamilyView(true)} className={`led-btn led-btn-sm${familyView ? '' : ' led-btn-white'}`}>Family</button>
+        <div className="tx-switch" role="group" aria-label="Ledger view">
+        <button aria-pressed={!familyView} onClick={() => setFamilyView(false)} className={`led-btn led-btn-sm${!familyView ? '' : ' led-btn-white'}`}>My ledger</button>
+        <button aria-pressed={familyView} onClick={() => setFamilyView(true)} className={`led-btn led-btn-sm${familyView ? '' : ' led-btn-white'}`}>Family ledger</button>
+        </div>
         {familyView && <Link className="led-btn led-btn-white led-btn-sm" to="/settings#sharing">Manage month sharing</Link>}
         <button
           type="button"
@@ -533,28 +570,28 @@ export function Transactions() {
         </button>
       </div>
 
-      <div className="led-filter-row">
+      <div className="tx-period">
         <div className="led-stepper" role="group" aria-label="Month navigation">
           <button
             type="button"
-            onClick={() => { const b = parseMonthBase(fromDate); const d = new Date(b.y, b.m - 1, 1); const r = monthBounds(d.getFullYear(), d.getMonth()); setFromDate(r.first); setToDate(r.last) }}
+            onClick={() => { const b = parseMonthBase(fromDate || toDate); const d = new Date(b.y, b.m - 1, 1); const r = monthBounds(d.getFullYear(), d.getMonth()); setFromDate(r.first); setToDate(r.last) }}
             title="Previous month"
             aria-label="Previous month"
           >
             ‹
           </button>
-          <span title="Currently viewed month">{monthLabel(fromDate)}</span>
+          <span title="Currently viewed month">{fromDate || toDate ? monthLabel(fromDate || toDate) : 'All dates'}</span>
           <button
             type="button"
-            onClick={() => { const b = parseMonthBase(fromDate); const d = new Date(b.y, b.m + 1, 1); const r = monthBounds(d.getFullYear(), d.getMonth()); setFromDate(r.first); setToDate(r.last) }}
+            onClick={() => { const b = parseMonthBase(fromDate || toDate); const d = new Date(b.y, b.m + 1, 1); const r = monthBounds(d.getFullYear(), d.getMonth()); setFromDate(r.first); setToDate(r.last) }}
             title="Next month"
             aria-label="Next month"
           >
             ›
           </button>
         </div>
-        <input type="date" value={fromDate} onChange={(e)=> setFromDate(e.target.value)} className="led-input led-mono led-w-142" title="From" aria-label="From date" />
-        <input type="date" value={toDate} onChange={(e)=> setToDate(e.target.value)} className="led-input led-mono led-w-142" title="To" aria-label="To date" />
+        <label className="tx-date">From <input type="date" value={fromDate} onChange={(e)=> setFromDate(e.target.value)} className="led-input led-mono led-w-142" title="From" aria-label="From date" /></label>
+        <label className="tx-date">To <input type="date" value={toDate} onChange={(e)=> setToDate(e.target.value)} className="led-input led-mono led-w-142" title="To" aria-label="To date" /></label>
         <button
           type="button"
           onClick={() => {
@@ -575,72 +612,49 @@ export function Transactions() {
             title="Clear date range"
             className="led-btn led-btn-white led-btn-sm"
           >
-            ✕
+            Clear dates
           </button>
         )}
-        <input value={vendorFilter} onChange={(e)=> setVendorFilter(e.target.value)} placeholder="Vendor" className="led-input led-w-130" aria-label="Vendor filter" />
-        <select value={modeFilter} onChange={(e)=> setModeFilter(e.target.value)} className="led-select led-w-120" aria-label="Mode filter">
+      </div>
+      <div className="tx-query"><label className="tx-search"><Icon name="search" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search transactions" className="led-input led-w-145" aria-label="Search transactions" /></label>
+        <button type="button" className="led-btn led-btn-white led-btn-sm" aria-expanded={filtersOpen} aria-controls="tx-filters" onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="tune" /> Filters{filterCount > 0 ? ` (${filterCount})` : ''}</button>
+      </div>
+      <div id="tx-filters" className="tx-filters" hidden={!filtersOpen}>
+        <label className="led-field">Vendor<input value={vendorFilter} onChange={(e)=> setVendorFilter(e.target.value)} placeholder="Vendor" className="led-input led-w-130" aria-label="Vendor filter" /></label>
+        <label className="led-field">Payment mode<select value={modeFilter} onChange={(e)=> setModeFilter(e.target.value)} className="led-select led-w-120" aria-label="Mode filter">
           <option value="">All modes</option>
           <option value="UPI">UPI</option>
           <option value="BANK">BANK</option>
           <option value="CASH">CASH</option>
           <option value="CARD">CARD</option>
           <option value="OTHER">OTHER</option>
-        </select>
+        </select></label>
         {familyView && (
-          <select value={memberFilter} onChange={(e)=> setMemberFilter(e.target.value)} className="led-select led-w-150" aria-label="Member filter">
+          <label className="led-field">Member<select value={memberFilter} onChange={(e)=> setMemberFilter(e.target.value)} className="led-select led-w-150" aria-label="Member filter">
             <option value="">All members</option>
             {members.map((m)=> <option key={m.id} value={m.id}>{m.name}</option>)}
-          </select>
+          </select></label>
         )}
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search…" className="led-input led-w-145" aria-label="Search transactions" />
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="led-select led-w-150" aria-label="Status filter">
+
+        <label className="led-field">Status<select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="led-select led-w-150" aria-label="Status filter">
           <option value="">All statuses</option>
           <option value="PENDING_REVIEW">Pending review</option>
           <option value="ACTIVE">Active</option>
           <option value="RECONCILED">Reconciled</option>
-        </select>
-        <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="led-select led-w-155" aria-label="Category filter">
+        </select></label>
+        <label className="led-field">Category<select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="led-select led-w-155" aria-label="Category filter">
           <option value="">All categories</option>
           {dynamicCats.map((c) => <option key={c} value={c}>{c}</option>)}
-        </select>
+        </select></label>
       </div>
 
-      {summary && !invalidRange && (
-        <div className="led-grid-4">
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Actual spend</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.actualExpenditurePaise)}</div>
-              <div className="led-kpi-sub">EXPENSE + CASH_EXPENSE</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Transfers</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.internalTransfersPaise)}</div>
-              <div className="led-kpi-sub">Not counted in spend</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Withdrawals</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.cashWithdrawalsPaise)}</div>
-              <div className="led-kpi-sub">Cash out</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Total movement</span>
-            <div className="led-kpi-val">{money(summary.totalMovementPaise)}</div>
-          </div>
-        </div>
-      )}
+      </section>
 
       {(otherCount > 0 || bulkResult) && !invalidRange && (
         <div className="led-banner">
           <div style={{ minWidth: 0 }}>
             <div className="led-banner-title">
-              {otherCount} transaction(s) with “Other” category — auto-categorize using vendor, UPI handle &amp; past spend (BHIM-like)
+              {otherCount} {otherCount === 1 ? 'transaction' : 'transactions'} in Other
             </div>
             <div className="led-banner-text">
               Uses your vendor directory, UPI handle map and keyword rules. Low confidence stays as Other.
@@ -780,7 +794,176 @@ export function Transactions() {
         </div>
       )}
 
-      <form onSubmit={handleCreate} className="led-card" aria-busy={creating}>
+
+
+      {selectedIds.size >= 2 && (
+        <div className="led-banner">
+          <span className="led-banner-title">{selectedIds.size} selected for compare</span>
+          <div className="led-row">
+            <button onClick={doCompare} disabled={comparing} className="led-btn led-btn-white led-btn-sm">{comparing ? 'Comparing…' : 'Compare'}</button>
+            <button onClick={() => { setSelectedIds(new Set()); setCompareData(null) }} className="led-btn led-btn-white led-btn-sm">Clear</button>
+          </div>
+        </div>
+      )}
+
+      {compareData && (
+        <section className="led-card led-stack" ref={comparePanel} tabIndex={-1} aria-label="Compare transactions">
+          <div className="led-row-between">
+            <h3 className="led-h2">Compare</h3>
+            <button onClick={() => setCompareData(null)} className="led-btn led-btn-white led-btn-sm">Close</button>
+          </div>
+          <div className="led-compare-grid" style={{ marginTop: 12 }}>
+            {(compareData.items || []).map((t) => (
+              <div key={t._id} className="led-compare-card">
+                <div className="led-strong">{money(t.amountPaise)} — {t.type}</div>
+                <div className="led-tiny">Date: {fmtDate(t.occurredAt)} • Mode: {t.mode} • Category: {t.category || '—'} • By: {typeof t.createdBy === 'object' ? t.createdBy?.name : '—'}</div>
+                <div className="led-tiny">UTR: {t.UTR || t.utu || (compareData.sourcesByTx?.[String(t._id)]?.[0]?.utr) || '—'} • Status: {t.status}</div>
+              </div>
+            ))}
+          </div>
+          {offsetError && <LedgerNotice tone="error">{offsetError}</LedgerNotice>}
+          {eligibleOffset ? (
+            <form className="led-row" onSubmit={event => { event.preventDefault(); void saveOffset() }}>
+              <label className="led-field">Purpose
+                <input className="led-input" value={offsetPurpose} maxLength={120} required
+                  onChange={event => setOffsetPurpose(event.target.value)} placeholder="e.g. Repaid shared purchase" />
+              </label>
+              <label className="led-field">Offset type
+                <select className="led-select" value={offsetKind} onChange={event => setOffsetKind(event.target.value)}>
+                  <option value="general">Other reimbursement</option>
+                  <option value="purchase_on_behalf">Purchase on behalf of someone</option>
+                  <option value="loan_repayment">Loan and repayment</option>
+                </select>
+              </label>
+              <button className="led-btn led-btn-sm" disabled={offsetBusy || !offsetPurpose.trim()}>
+                {offsetBusy ? 'Saving…' : 'Create offset group'}
+              </button>
+            </form>
+          ) : <p className="led-tiny">To create an offset, select your settled income and expense entries with matching totals in the same currency.</p>}
+        </section>
+      )}
+
+      {invalidRange ? null : loading ? <LedgerLoading rows={4} /> : filtered.length === 0 ? (
+        loadError ? null : <LedgerEmpty title={filtersActive ? 'No transactions match these filters' : 'No transactions yet'}>
+          {familyView ? <>You’ll only see other members’ entries for months they choose to share. <Link to="/settings#sharing">Manage sharing</Link>.</>
+            : filtersActive ? 'Clear filters or pick another month.' : 'Add a manual entry or import a statement.'}
+        </LedgerEmpty>
+      ) : (
+        <div className="led-table-card tx-register">
+          <div className="tx-register-head"><h2>Ledger entries</h2><span>{filtered.length} of {items.length}</span></div>
+          <LedgerTableScroll label="Transactions table">
+            <table className="led-table wide">
+              <thead>
+                <tr>
+                  <th aria-label="Selection"><Icon name="check_box" className="text-base" /></th>
+                  <th>Counterparty</th>
+                  <th>Date / member</th>
+                  <th>Amount / type</th>
+                  <th>Category / subscription</th>
+                  <th>Status / visibility</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((t) => {
+                  const madeBy = typeof t.createdBy === 'object' && t.createdBy ? (t.createdBy).name : typeof t.createdBy === 'string' ? t.createdBy.slice(0, 8) : '—'
+                  const isActive = detailId===t._id
+                  const isDupSelected = dupSelected.has(t._id)
+                  return (
+                    <tr
+                      key={t._id}
+                      className={`led-row-clickable${isDupSelected || isActive ? ' led-row-selected' : ''}`}
+                      onClick={() => { if (reviewMode) toggleDupSelect(t._id); else setDetailId(t._id) }}
+                    >
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {reviewMode ? (
+                          <input type="checkbox" checked={isDupSelected} onChange={() => toggleDupSelect(t._id)} onClick={(e) => e.stopPropagation()} aria-label="Select as duplicate" />
+                        ) : (
+                          <input type="checkbox" checked={selectedIds.has(t._id)} onChange={() => toggleSelect(t._id)} onClick={(e) => e.stopPropagation()} aria-label="Select for compare" />
+                        )}
+                      </td>
+                      <td className="led-strong" style={{ minWidth: 140 }}>
+                        {reviewMode ? <span className="led-recipient-label" title={t.counterpartyName || t.recipient?.name}>{t.counterpartyName || t.recipient?.name || '—'}</span> : (
+                          <button
+                            type="button"
+                            className="led-transaction-link"
+                            aria-label={`View transaction details for ${t.counterpartyName || t.recipient?.name || 'unknown recipient'}`}
+                            onClick={(event) => {
+                              event.stopPropagation()
+                              setDetailId(t._id)
+                            }}
+                          >
+                            <span className="led-recipient-label" title={t.counterpartyName || t.recipient?.name}>{t.counterpartyName || t.recipient?.name || '—'}</span>
+                          </button>
+                        )}
+                        <small className="tx-secondary">{t.mode}</small>
+                      </td>
+                      <td className="tx-date-cell">{fmtDate(t.occurredAt)}<small className="tx-secondary">{madeBy}</small></td>
+                      <td><strong className="tx-amount">{money(t.amountPaise)}</strong><small className="tx-secondary"><span className={TYPE_CLASSES[t.type] || 'led-tag'}>{t.type.replaceAll('_', ' ')}</span></small></td>
+                      <td onClick={(e) => e.stopPropagation()}>
+                        {catEditId === t._id ? (
+                          <span className="led-row" style={{ gap: 4 }}>
+                            <select value={catEditVal} onChange={(e) => setCatEditVal(e.target.value)} onClick={(e) => e.stopPropagation()} className="led-input-xs">
+                              {[...new Set([...dynamicCats, catEditVal])].map(c => <option key={c} value={c}>{c}</option>)}
+                            </select>
+                            <button onClick={(e) => { e.stopPropagation(); saveCategory(t._id) }} className="led-btn led-btn-xs">Save</button>
+                            <button onClick={(e) => { e.stopPropagation(); setCatEditId(null) }} className="led-btn led-btn-white led-btn-xs">Cancel</button>
+                          </span>
+                        ) : (
+                          <button
+                            disabled={!ownsTransaction(t) || !!t.financeLink}
+                            onClick={(e) => { e.stopPropagation(); setCatEditId(t._id); setCatEditVal(t.category || 'Other') }}
+                            className="led-tag led-tag-cased"
+                            title="Edit category"
+                          >
+                            {t.category || 'Other'}
+                            {(t.category === 'Investment' || t.category === 'Income') && t.subcategory ? ` / ${t.subcategory}` : ''}
+                            {t.productName ? ` · ${t.productName}` : ''}
+                          </button>
+                        )}
+                        <small className="tx-secondary">
+                        {t.subscriptionRef ? (
+                          <span className="led-tag led-tag-yellow led-tag-cased" style={{ maxWidth: 120, overflow: 'hidden', display: 'inline-block', textOverflow: 'ellipsis' }}>
+                            {typeof t.subscriptionRef==='object' ? (t.subscriptionRef.name||'Sub') : 'Sub'}
+                          </span>
+                        ) : (
+                          <span className="led-muted">—</span>
+                        )}
+                        </small>
+                      </td>
+                      <td>
+                        <span className={STATUS_CLASSES[t.status] || 'led-tag'}>{t.status.replaceAll('_', ' ')}</span>
+                        <small className="tx-secondary">{t.visibility === 'PRIVATE' ? 'Private' : 'Family'}</small>
+                        {reviewMode ? (
+                          <button
+                            onClick={(e) => { e.stopPropagation(); setDetailId(t._id) }}
+                            title="Open detail without leaving review"
+                            className="led-btn led-btn-white led-btn-xs"
+                            style={{ marginLeft: 6 }}
+                          >
+                            View
+                          </button>
+                        ) : t.status === 'PENDING_REVIEW' && (
+                          <span className="led-row" style={{ gap: 4, marginLeft: 6, display: 'inline-flex' }} onClick={(e) => e.stopPropagation()}>
+                            <button onClick={() => quickMerge(t._id)} title="Merge into its duplicate candidate" className="led-btn led-btn-xs">Merge</button>
+                            <button onClick={(e) => quickKeepSeparate(t._id, e)} title="Keep as separate transaction" className="led-btn led-btn-white led-btn-xs">Keep separate</button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </LedgerTableScroll>
+          <div className="led-table-foot">
+            <span className="led-filter-meta">Showing {filtered.length} of {items.length} transactions</span>
+            <span className="led-filter-meta">{reviewMode ? 'Select rows to review duplicates' : 'Open an entry for details and actions'}</span>
+          </div>
+        </div>
+      )}
+
+      <form onSubmit={handleCreate} className="led-card tx-entry" aria-busy={creating}>
+        <h2>Manual entry</h2>
         {formError && <LedgerNotice tone="error">{formError}</LedgerNotice>}
         {formStatus && <LedgerNotice>{formStatus}</LedgerNotice>}
         <div className="led-quick-grid">
@@ -895,186 +1078,12 @@ export function Transactions() {
         </div>
       </form>
 
-      {selectedIds.size >= 2 && (
-        <div className="led-banner">
-          <span className="led-banner-title">{selectedIds.size} selected for compare</span>
-          <div className="led-row">
-            <button onClick={doCompare} disabled={comparing} className="led-btn led-btn-white led-btn-sm">{comparing ? 'Comparing…' : 'Compare'}</button>
-            <button onClick={() => { setSelectedIds(new Set()); setCompareData(null) }} className="led-btn led-btn-white led-btn-sm">Clear</button>
-          </div>
-        </div>
-      )}
-
-      {compareData && (
-        <section className="led-card led-stack" ref={comparePanel} tabIndex={-1} aria-label="Compare transactions">
-          <div className="led-row-between">
-            <h3 className="led-h2">Compare</h3>
-            <button onClick={() => setCompareData(null)} className="led-btn led-btn-white led-btn-sm">Close</button>
-          </div>
-          <div className="led-compare-grid" style={{ marginTop: 12 }}>
-            {(compareData.items || []).map((t) => (
-              <div key={t._id} className="led-compare-card">
-                <div className="led-strong">{money(t.amountPaise)} — {t.type}</div>
-                <div className="led-tiny">Date: {fmtDate(t.occurredAt)} • Mode: {t.mode} • Category: {t.category || '—'} • By: {typeof t.createdBy === 'object' ? t.createdBy?.name : '—'}</div>
-                <div className="led-tiny">UTR: {t.UTR || t.utu || (compareData.sourcesByTx?.[String(t._id)]?.[0]?.utr) || '—'} • Status: {t.status}</div>
-              </div>
-            ))}
-          </div>
-          {offsetError && <LedgerNotice tone="error">{offsetError}</LedgerNotice>}
-          {eligibleOffset ? (
-            <form className="led-row" onSubmit={event => { event.preventDefault(); void saveOffset() }}>
-              <label className="led-field">Purpose
-                <input className="led-input" value={offsetPurpose} maxLength={120} required
-                  onChange={event => setOffsetPurpose(event.target.value)} placeholder="e.g. Repaid shared purchase" />
-              </label>
-              <label className="led-field">Offset type
-                <select className="led-select" value={offsetKind} onChange={event => setOffsetKind(event.target.value)}>
-                  <option value="general">Other reimbursement</option>
-                  <option value="purchase_on_behalf">Purchase on behalf of someone</option>
-                  <option value="loan_repayment">Loan and repayment</option>
-                </select>
-              </label>
-              <button className="led-btn led-btn-sm" disabled={offsetBusy || !offsetPurpose.trim()}>
-                {offsetBusy ? 'Saving…' : 'Create offset group'}
-              </button>
-            </form>
-          ) : <p className="led-tiny">To create an offset, select your settled income and expense entries with matching totals in the same currency.</p>}
-        </section>
-      )}
-
-      {invalidRange ? null : loading ? <LedgerLoading rows={4} /> : filtered.length === 0 ? (
-        loadError ? null : <LedgerEmpty title={filtersActive ? 'No transactions match these filters' : 'No transactions yet'}>
-          {familyView ? <>You’ll only see other members’ entries for months they choose to share. <Link to="/settings#sharing">Manage sharing</Link>.</>
-            : filtersActive ? 'Clear filters or pick another month.' : 'Add a manual entry above or import a statement.'}
-        </LedgerEmpty>
-      ) : (
-        <div className="led-table-card">
-          <LedgerTableScroll label="Transactions table">
-            <table className="led-table wide">
-              <thead>
-                <tr>
-                  <th aria-label="Selection"><Icon name="check_box" className="text-base" /></th>
-                  <th>Date</th>
-                  <th>Made by</th>
-                  <th>Recipient</th>
-                  <th>Type</th>
-                  <th>Amount</th>
-                  <th>Mode</th>
-                  <th>Category</th>
-                  <th>Subscription</th>
-                  <th>Visibility</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((t) => {
-                  const madeBy = typeof t.createdBy === 'object' && t.createdBy ? (t.createdBy).name : typeof t.createdBy === 'string' ? t.createdBy.slice(0, 8) : '—'
-                  const isActive = detailId===t._id
-                  const isDupSelected = dupSelected.has(t._id)
-                  return (
-                    <tr
-                      key={t._id}
-                      className={`led-row-clickable${isDupSelected || isActive ? ' led-row-selected' : ''}`}
-                      onClick={() => { if (reviewMode) toggleDupSelect(t._id); else setDetailId(t._id) }}
-                    >
-                      <td onClick={(e) => e.stopPropagation()}>
-                        {reviewMode ? (
-                          <input type="checkbox" checked={isDupSelected} onChange={() => toggleDupSelect(t._id)} onClick={(e) => e.stopPropagation()} aria-label="Select as duplicate" />
-                        ) : (
-                          <input type="checkbox" checked={selectedIds.has(t._id)} onChange={() => toggleSelect(t._id)} onClick={(e) => e.stopPropagation()} aria-label="Select for compare" />
-                        )}
-                      </td>
-                      <td className="led-mono led-nowrap" style={{ fontSize: 11.5 }}>{fmtDate(t.occurredAt)}</td>
-                      <td className="led-nowrap">{madeBy}</td>
-                      <td className="led-strong" style={{ minWidth: 140 }}>
-                        {reviewMode ? <span className="led-recipient-label" title={t.counterpartyName || t.recipient?.name}>{t.counterpartyName || t.recipient?.name || '—'}</span> : (
-                          <button
-                            type="button"
-                            className="led-transaction-link"
-                            aria-label={`View transaction details for ${t.recipient?.name || 'unknown recipient'}`}
-                            onClick={(event) => {
-                              event.stopPropagation()
-                              setDetailId(t._id)
-                            }}
-                          >
-                            <span className="led-recipient-label" title={t.counterpartyName || t.recipient?.name}>{t.counterpartyName || t.recipient?.name || '—'}</span>
-                          </button>
-                        )}
-                      </td>
-                      <td><span className={TYPE_CLASSES[t.type] || 'led-tag'}>{t.type.replace('_', ' ')}</span></td>
-                      <td className="led-num">{money(t.amountPaise)}</td>
-                      <td className="led-mono">{t.mode}</td>
-                      <td onClick={(e) => e.stopPropagation()}>
-                        {catEditId === t._id ? (
-                          <span className="led-row" style={{ gap: 4 }}>
-                            <select value={catEditVal} onChange={(e) => setCatEditVal(e.target.value)} onClick={(e) => e.stopPropagation()} className="led-input-xs">
-                              {[...new Set([...dynamicCats, catEditVal])].map(c => <option key={c} value={c}>{c}</option>)}
-                            </select>
-                            <button onClick={(e) => { e.stopPropagation(); saveCategory(t._id) }} className="led-btn led-btn-xs">Save</button>
-                            <button onClick={(e) => { e.stopPropagation(); setCatEditId(null) }} className="led-btn led-btn-white led-btn-xs">Cancel</button>
-                          </span>
-                        ) : (
-                          <button
-                            disabled={!ownsTransaction(t) || !!t.financeLink}
-                            onClick={(e) => { e.stopPropagation(); setCatEditId(t._id); setCatEditVal(t.category || 'Other') }}
-                            className="led-tag led-tag-cased"
-                            title="Edit category"
-                          >
-                            {t.category || 'Other'}
-                            {(t.category === 'Investment' || t.category === 'Income') && t.subcategory ? ` / ${t.subcategory}` : ''}
-                            {t.productName ? ` · ${t.productName}` : ''}
-                          </button>
-                        )}
-                      </td>
-                      <td>
-                        {t.subscriptionRef ? (
-                          <span className="led-tag led-tag-yellow led-tag-cased" style={{ maxWidth: 120, overflow: 'hidden', display: 'inline-block', textOverflow: 'ellipsis' }}>
-                            {typeof t.subscriptionRef==='object' ? (t.subscriptionRef.name||'Sub') : 'Sub'}
-                          </span>
-                        ) : (
-                          <span className="led-muted">—</span>
-                        )}
-                      </td>
-                      <td>
-                        <span className={`led-tag${t.visibility==='PRIVATE'?' led-tag-inverse':''}`}>{t.visibility||'FAMILY'}</span>
-                      </td>
-                      <td>
-                        <span className={STATUS_CLASSES[t.status] || 'led-tag'}>{t.status.replace('_', ' ')}</span>
-                        {reviewMode ? (
-                          <button
-                            onClick={(e) => { e.stopPropagation(); setDetailId(t._id) }}
-                            title="Open detail without leaving review"
-                            className="led-btn led-btn-white led-btn-xs"
-                            style={{ marginLeft: 6 }}
-                          >
-                            View
-                          </button>
-                        ) : t.status === 'PENDING_REVIEW' && (
-                          <span className="led-row" style={{ gap: 4, marginLeft: 6, display: 'inline-flex' }} onClick={(e) => e.stopPropagation()}>
-                            <button onClick={() => quickMerge(t._id)} title="Merge into its duplicate candidate" className="led-btn led-btn-xs">Merge</button>
-                            <button onClick={(e) => quickKeepSeparate(t._id, e)} title="Keep as separate transaction" className="led-btn led-btn-white led-btn-xs">Keep separate</button>
-                          </span>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </LedgerTableScroll>
-          <div className="led-table-foot">
-            <span className="led-filter-meta">Showing {filtered.length} of {items.length} transactions</span>
-            <span className="led-filter-meta">Click any row to inspect &amp; teach vendor</span>
-          </div>
-        </div>
-      )}
-
       {detailId && detail?.transaction._id === detailId && (()=>{ const idx=filtered.findIndex((x)=> x._id===detailId); const prevId= idx>0? filtered[idx-1]._id: null; const nextId= idx>=0 && idx<filtered.length-1? filtered[idx+1]._id: null; return (
         <LedgerOverlay onClose={() => setDetailId(null)} align="right" label="Transaction detail">
-          <div className="led-drawer">
+          <div className="led-drawer tx-drawer">
             <div className="led-drawer-head">
               <div className="led-row-between">
-                <strong style={{ fontFamily: 'var(--font-display)', fontSize: 17, letterSpacing: '0.02em', textTransform: 'uppercase' }}>Transaction Detail</strong>
+                <h2>Transaction detail</h2>
                 <button onClick={() => setDetailId(null)} className="led-close-btn" aria-label="Close detail">×</button>
               </div>
               <div className="led-row-between">
@@ -1088,8 +1097,12 @@ export function Transactions() {
             <div className="led-drawer-body">
               {actionError && <LedgerNotice tone="error">{actionError}</LedgerNotice>}
               {actionStatus && <LedgerNotice>{actionStatus}</LedgerNotice>}
-              <div>
-                <DetailRow label="Amount" value={money(detail.transaction.amountPaise)} bold />
+              <div className="tx-receipt">
+                <span>{detail.transaction.counterpartyName || detail.transaction.recipient?.name || detail.transaction.sender?.name || 'Transaction amount'}</span>
+                <strong>{money(detail.transaction.amountPaise)}</strong>
+                <small>{fmtDate(detail.transaction.occurredAt)}</small>
+              </div>
+              <div className="tx-detail-group"><h3>Classification</h3>
                 <DetailRow label="Type" value={detail.transaction.type} />
                 <DetailRow label="Mode" value={detail.transaction.mode} />
                 <div className="led-kv">
@@ -1130,7 +1143,7 @@ export function Transactions() {
               )}
               {vendorInfoCategoryChip(detail)}
 
-              <div>
+              <div className="tx-detail-group"><h3>Payment details</h3>
                 <DetailRow label="Date" value={fmtDate(detail.transaction.occurredAt)} />
                 <DetailRow label="Made by" value={typeof detail.transaction.createdBy === 'object' ? detail.transaction.createdBy?.name || detail.transaction.createdBy?.email || '—' : detail.transaction.createdBy || '—'} />
                 <DetailRow label="Recipient" value={detail.transaction.recipient?.name || '—'} />
@@ -1152,10 +1165,10 @@ export function Transactions() {
                 <p className="led-tiny" style={{ marginTop: 4 }}>Private is invisible to other family members even in dashboard/budgets/reports.</p>
               </div>
 
-              {ownsTransaction(detail.transaction) && !detail.transaction.financeLink && <TeachVendorBox key={detail.transaction._id} tx={detail.transaction} categories={dynamicCats} onDone={async()=>{ const d = await transactionService.get(detail.transaction._id); setDetail(d); load()}} />}
-              {ownsTransaction(detail.transaction) && <SubscriptionLinkBox tx={detail.transaction} onDone={async()=>{ const d = await transactionService.get(detail.transaction._id); setDetail(d); load()}} />}
+              {ownsTransaction(detail.transaction) && !detail.transaction.financeLink && <details className="tx-fold"><summary>Vendor tools</summary><TeachVendorBox key={detail.transaction._id} tx={detail.transaction} categories={dynamicCats} onDone={async()=>{ const d = await transactionService.get(detail.transaction._id); setDetail(d); load()}} /></details>}
+              {ownsTransaction(detail.transaction) && <details className="tx-fold"><summary>Subscription link</summary><SubscriptionLinkBox tx={detail.transaction} onDone={async()=>{ const d = await transactionService.get(detail.transaction._id); setDetail(d); load()}} /></details>}
 
-              <div>
+              <div className="tx-detail-group"><h3>Review status</h3>
                 <DetailRow label="Status" value={detail.transaction.status} />
                 <DetailRow label="Confidence" value={detail.transaction.confidence != null ? `${detail.transaction.confidence}%` : '—'} />
                 {detail.transaction.candidateOf && <DetailRow label="Possible duplicate of" value={String(detail.transaction.candidateOf).slice(0, 12)} />}

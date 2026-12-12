@@ -10,7 +10,7 @@ Future<bool> confirmAction(
 }) async {
   return await showDialog<bool>(
         context: context,
-        barrierColor: Colors.black54,
+        barrierColor: FinStackColors.scrim,
         builder: (dialogContext) {
           void close(bool result) {
             if (ModalRoute.of(dialogContext)?.isCurrent == true) {
@@ -20,7 +20,17 @@ Future<bool> confirmAction(
 
           return AlertDialog(
             backgroundColor: FinStackColors.surfaceContainer,
-            title: Text(title),
+            titlePadding: EdgeInsets.zero,
+            title: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              decoration: BoxDecoration(
+                color: FinStackColors.surfaceHigh,
+                border: Border(
+                  bottom: BorderSide(color: FinStackColors.border, width: 1.5),
+                ),
+              ),
+              child: Text(title),
+            ),
             content: Text(message),
             actions: [
               OutlinedButton(
@@ -30,6 +40,7 @@ Future<bool> confirmAction(
               FilledButton(
                 onPressed: () => close(true),
                 style: FilledButton.styleFrom(
+                  shape: const RoundedRectangleBorder(),
                   backgroundColor: FinStackColors.onErrorContainer,
                   foregroundColor: FinStackColors.inkOn(
                     FinStackColors.onErrorContainer,

@@ -8,16 +8,18 @@ export function LedgerPage({
   subtitle,
   action,
   top,
+  className = '',
   children,
 }: {
   title: string
+  className?: string
   subtitle?: ReactNode
   action?: ReactNode
   top?: ReactNode
   children: ReactNode
 }) {
   return (
-    <div className="led-page">
+    <div className={`led-page ${className}`}>
       {top ? <div className="led-row">{top}</div> : null}
       <header className="led-page-head">
         <div style={{ minWidth: 0, maxWidth: '100%' }}>

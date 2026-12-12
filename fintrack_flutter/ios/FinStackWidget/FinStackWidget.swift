@@ -3,45 +3,52 @@ import SwiftUI
 
 private let appGroup = "group.com.example.fintrackFlutter"
 
-struct FinStackEntry: TimelineEntry {
-    let date: Date
+struct LedgerSnapshot: Decodable {
+    let period: String
     let month: String
     let income: String
-    let outflow: String
-    let saved: String
-    let updated: String
+    let spent: String
+    let net: String
+}
 
-    static let placeholder = FinStackEntry(
-        date: Date(),
-        month: "NOVEMBER 2026",
-        income: "₹20,000",
-        outflow: "₹11,100",
-        saved: "₹8,900",
-        updated: "Updated 9:41 AM"
-    )
+struct FinStackEntry: TimelineEntry {
+    let date: Date
+    let ledger: LedgerSnapshot?
+
+    static let placeholder = FinStackEntry(date: Date(), ledger: LedgerSnapshot(
+        period: "", month: "Nov 2026", income: "₹28,800", spent: "₹19,450", net: "₹9,350"
+    ))
 }
 
 struct FinStackProvider: TimelineProvider {
+    private var ledgerCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "Asia/Kolkata")!
+        return calendar
+    }
+
     func placeholder(in context: Context) -> FinStackEntry { .placeholder }
 
     func getSnapshot(in context: Context, completion: @escaping (FinStackEntry) -> Void) {
-        completion(read())
+        completion(context.isPreview ? .placeholder : read(at: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<FinStackEntry>) -> Void) {
-        completion(Timeline(entries: [read()], policy: .after(Date().addingTimeInterval(60 * 30))))
+        let now = Date()
+        let entry = read(at: now)
+        let nextMonth = ledgerCalendar.dateInterval(of: .month, for: now)?.end
+        let entries = nextMonth.map { [entry, FinStackEntry(date: $0, ledger: nil)] } ?? [entry]
+        completion(Timeline(entries: entries, policy: .atEnd))
     }
 
-    private func read() -> FinStackEntry {
+    private func read(at date: Date) -> FinStackEntry {
         let defaults = UserDefaults(suiteName: appGroup)
-        return FinStackEntry(
-            date: Date(),
-            month: defaults?.string(forKey: "finstack_month") ?? "THIS MONTH",
-            income: defaults?.string(forKey: "finstack_income") ?? "—",
-            outflow: defaults?.string(forKey: "finstack_outflow") ?? "—",
-            saved: defaults?.string(forKey: "finstack_saved") ?? "—",
-            updated: defaults?.string(forKey: "finstack_updated") ?? "Open FinStack to sync"
-        )
+        let period = ledgerCalendar.dateComponents([.year, .month], from: date)
+        guard let snapshot = defaults?.string(forKey: "finstack_snapshot"),
+              let ledger = try? JSONDecoder().decode(LedgerSnapshot.self, from: Data(snapshot.utf8)),
+              ledger.period == String(format: "%04d-%02d", period.year ?? 0, period.month ?? 0)
+        else { return FinStackEntry(date: date, ledger: nil) }
+        return FinStackEntry(date: date, ledger: ledger)
     }
 }
 
@@ -51,106 +58,112 @@ struct FinStackWidgetView: View {
     let entry: FinStackEntry
 
     private var dark: Bool { colorScheme == .dark }
-    private var paper: Color {
-        dark
-            ? Color(red: 0x12 / 255, green: 0x11 / 255, blue: 0x0E / 255)
-            : Color(red: 0xFA / 255, green: 0xF5 / 255, blue: 0xE6 / 255)
-    }
-    private var ink: Color {
-        dark
-            ? Color(red: 0xF4 / 255, green: 0xEE / 255, blue: 0xDC / 255)
-            : Color(red: 0x11 / 255, green: 0x11 / 255, blue: 0x0E / 255)
-    }
-    private var muted: Color {
-        dark
-            ? Color(red: 0xB7 / 255, green: 0xAD / 255, blue: 0x97 / 255)
-            : Color(red: 0x5C / 255, green: 0x59 / 255, blue: 0x4F / 255)
-    }
-    private let yellow = Color(red: 1, green: 0xE5 / 255, blue: 0)
+    private var paper: Color { dark ? Color(red: 0.110, green: 0.122, blue: 0.098) : Color(red: 0.980, green: 0.961, blue: 0.902) }
+    private var ink: Color { dark ? Color(red: 0.933, green: 0.941, blue: 0.898) : markInk }
+    private var muted: Color { dark ? Color(red: 0.725, green: 0.749, blue: 0.678) : Color(red: 0.361, green: 0.349, blue: 0.310) }
+    private let markInk = Color(red: 0.067, green: 0.067, blue: 0.055)
+    private let yellow = Color(red: 1, green: 0.898, blue: 0)
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("FINSTACK")
-                    .font(.system(size: 12, weight: .heavy, design: .rounded))
-                    .tracking(1.2)
-                    .foregroundColor(ink)
-                Spacer(minLength: 6)
-                Text(entry.month)
-                    .font(.system(size: 8, weight: .bold, design: .monospaced))
-                    .foregroundColor(muted)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text("F")
+                    .font(.system(size: 14, weight: .black))
+                    .foregroundStyle(markInk)
+                    .frame(width: 22, height: 22)
+                    .background(yellow)
+                    .accessibilityHidden(true)
+                Text("FinStack")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .minimumScaleFactor(0.75)
+                if family == .systemMedium, let ledger = entry.ledger {
+                    Spacer()
+                    Text(ledger.month)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(muted)
+                }
             }
 
-            savedBlock
-
-            HStack(spacing: 12) {
-                metric("INCOME", entry.income)
-                metric("OUTFLOW", entry.outflow)
+            if let ledger = entry.ledger {
+                Spacer(minLength: 0)
+                if family == .systemMedium {
+                    HStack(spacing: 15) {
+                        net(ledger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Rectangle().fill(ink.opacity(0.24)).frame(width: 1)
+                        VStack(alignment: .leading, spacing: 8) {
+                            metric("Received", ledger.income)
+                            metric("Spent", ledger.spent)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                } else {
+                    net(ledger)
+                }
+                Spacer(minLength: 0)
+                if family == .systemSmall {
+                    Text(ledger.month)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(muted)
+                }
+            } else {
+                Spacer(minLength: 0)
+                Text("Monthly ledger")
+                    .font(.system(size: family == .systemMedium ? 22 : 17, weight: .bold))
+                    .foregroundStyle(ink)
+                Text("Open FinStack to refresh")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(muted)
+                Spacer(minLength: 0)
             }
-
-            Spacer(minLength: 0)
-
-            Text(entry.updated)
-                .font(.system(size: 8, weight: .semibold, design: .monospaced))
-                .foregroundColor(muted)
-                .lineLimit(1)
         }
-        .padding(13)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(14)
         .containerBackground(for: .widget) { paper }
-        .overlay(
-            Rectangle()
-                .strokeBorder(ink, lineWidth: 2.5)
-        )
     }
 
-    private var savedBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("SAVED THIS MONTH")
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                .foregroundColor(Color(red: 0x11 / 255, green: 0x11 / 255, blue: 0x0E / 255))
-            Text(entry.saved)
-                .font(.system(size: family == .systemSmall ? 23 : 27, weight: .heavy, design: .monospaced))
-                .foregroundColor(Color(red: 0x11 / 255, green: 0x11 / 255, blue: 0x0E / 255))
+    private func net(_ ledger: LedgerSnapshot) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Net this month")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(muted)
+            Text(ledger.net)
+                .font(.system(size: family == .systemSmall ? 29 : 32, weight: .heavy, design: .monospaced))
+                .foregroundStyle(ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.55)
+                .privacySensitive()
+            Rectangle().fill(yellow).frame(width: 22, height: 3)
+                .widgetAccentable()
+                .accessibilityHidden(true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(yellow)
-        .overlay(
-            Rectangle()
-                .strokeBorder(Color(red: 0x11 / 255, green: 0x11 / 255, blue: 0x0E / 255), lineWidth: 1.5)
-        )
+        .accessibilityElement(children: .combine)
     }
 
     private func metric(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text(label)
-                .font(.system(size: 8, weight: .bold, design: .monospaced))
-                .foregroundColor(muted)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.system(size: 11, weight: .semibold)).foregroundStyle(muted)
             Text(value)
-                .font(.system(size: 13, weight: .bold, design: .monospaced))
-                .foregroundColor(ink)
+                .font(.system(size: 16, weight: .bold, design: .monospaced))
+                .foregroundStyle(ink)
                 .lineLimit(1)
-                .minimumScaleFactor(0.65)
+                .minimumScaleFactor(0.6)
+                .privacySensitive()
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
     }
 }
 
 @main
 struct FinStackWidget: Widget {
-    let kind = "FinStackWidget"
-
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: kind, provider: FinStackProvider()) { entry in
+        StaticConfiguration(kind: "FinStackWidget", provider: FinStackProvider()) { entry in
             FinStackWidgetView(entry: entry)
         }
         .configurationDisplayName("FinStack ledger")
-        .description("This month’s income, outflow and saved amount.")
+        .description("This month’s net cash flow, with income and spending on the medium widget.")
         .supportedFamilies([.systemSmall, .systemMedium])
         .contentMarginsDisabled()
     }

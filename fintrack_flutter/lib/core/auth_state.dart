@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'api_client.dart';
+import 'home_widget_service.dart';
 
 class AuthState {
   final bool loading;
@@ -36,6 +37,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } on DioException catch (e) {
       if (e.response?.statusCode == 401) {
         state = const AuthState(loading: false);
+        await FinStackWidgetService.clear();
       } else {
         // Surface the real cause: timeout vs refused vs TLS helps
         // distinguish WiFi/firewall/ATS issues.
@@ -88,6 +90,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     } catch (_) {}
     await ApiClient.clearCookies();
     state = const AuthState(loading: false);
+    await FinStackWidgetService.clear();
   }
 
   void clearError() => state = state.copyWith(error: null);

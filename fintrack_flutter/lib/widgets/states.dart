@@ -127,7 +127,7 @@ class BrutalEmpty extends StatelessWidget {
               color: FinStackColors.brandYellow,
               border: Border.all(color: FinStackColors.onSurface, width: 2),
             ),
-            child: Icon(icon, size: 20),
+            child: Icon(icon, size: 20, color: lightPalette.onSurface),
           ),
           const SizedBox(width: 10),
           Expanded(

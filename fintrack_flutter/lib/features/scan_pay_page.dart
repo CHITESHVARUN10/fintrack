@@ -7,13 +7,12 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import '../core/upi.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/workspace.dart';
+import '../widgets/ledger_heading.dart';
 import 'upi_pay_page.dart';
-
-const _monoFallback = <String>[FinStackType.body];
 
 const _cameraBg = Color(0xFF252624);
 const _cameraPillBg = Color(0xFF181816);
-const _cameraText = Color(0xFFEAE5D6);
 
 class ScanPayPage extends StatefulWidget {
   const ScanPayPage({super.key});
@@ -187,23 +186,7 @@ class _ScanPayPageState extends State<ScanPayPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Align(
-                    alignment: Alignment.centerLeft,
-                    child: BrutalTag(
-                      label: 'No camera? No problem',
-                      color: FinStackColors.brandYellow,
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  const Text(
-                    'ENTER A UPI ID',
-                    style: TextStyle(
-                      fontFamily: FinStackType.display,
-                      fontSize: 21,
-                      fontWeight: FontWeight.w700,
-                      height: 1.1,
-                    ),
-                  ),
+                  const WorkspaceSheetTitle('Enter a UPI ID'),
                   const SizedBox(height: 6),
                   Text(
                     'Use the merchant UPI ID when the QR is damaged or the camera is unavailable.',
@@ -288,61 +271,39 @@ class _ScanPayPageState extends State<ScanPayPage>
                     _topBar(),
                     Expanded(
                       child: LayoutBuilder(
-                        builder: (context, constraints) {
-                          final side = math.min(
-                            248.0,
-                            math.max(150.0, constraints.maxHeight - 52),
-                          );
-                          return Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
+                        builder: (context, space) {
+                          if (space.maxWidth > space.maxHeight &&
+                              space.maxWidth >= 540) {
+                            return Row(
                               children: [
-                                Semantics(
-                                  label:
-                                      'Camera preview. Point the camera at a UPI QR code.',
-                                  child: SizedBox(
-                                    width: side,
-                                    height: side,
-                                    child: Stack(
-                                      fit: StackFit.expand,
-                                      children: [
-                                        ColoredBox(
-                                          color: Colors.white.withValues(
-                                            alpha: .14,
-                                          ),
-                                        ),
-                                        AnimatedBuilder(
-                                          animation: _scanLine,
-                                          builder: (context, _) => CustomPaint(
-                                            painter: _ViewfinderPainter(
-                                              progress: _scanLine.value,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(height: 16),
-                                const Text(
-                                  'ALIGN THE QR INSIDE THE FRAME',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    fontFamily: FinStackType.mono,
-                                    fontFamilyFallback: _monoFallback,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: .8,
-                                    color: _cameraText,
+                                Expanded(flex: 5, child: _viewfinder()),
+                                const SizedBox(width: 18),
+                                Expanded(
+                                  flex: 4,
+                                  child: SingleChildScrollView(
+                                    child: _bottomCard(),
                                   ),
                                 ),
                               ],
-                            ),
+                            );
+                          }
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Expanded(child: _viewfinder()),
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight: space.maxHeight * .55,
+                                ),
+                                child: SingleChildScrollView(
+                                  child: _bottomCard(),
+                                ),
+                              ),
+                            ],
                           );
                         },
                       ),
                     ),
-                    _bottomCard(),
                   ],
                 ),
               ),
@@ -353,65 +314,66 @@ class _ScanPayPageState extends State<ScanPayPage>
     );
   }
 
+  Widget _viewfinder() => LayoutBuilder(
+    builder: (context, space) {
+      final side = math.min(
+        248.0,
+        math.max(0.0, math.min(space.maxWidth, space.maxHeight) - 12),
+      );
+      return Center(
+        child: Semantics(
+          label: 'Camera preview. Point the camera at a UPI QR code.',
+          child: SizedBox.square(
+            dimension: side,
+            child: ColoredBox(
+              color: Colors.white.withValues(alpha: .12),
+              child: AnimatedBuilder(
+                animation: _scanLine,
+                builder: (_, _) => CustomPaint(
+                  painter: _ViewfinderPainter(progress: _scanLine.value),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+  );
+
   Widget _topBar() {
-    return SizedBox(
-      height: 44,
-      child: Stack(
-        alignment: Alignment.center,
+    return Container(
+      color: _cameraPillBg,
+      padding: const EdgeInsets.all(4),
+      child: Row(
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: BrutalIconButton(
-              icon: Icons.close,
-              tooltip: 'Close',
-              color: Colors.white,
-              onPressed: () => Navigator.of(context).pop(),
+          IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            tooltip: 'Close',
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          const Expanded(
+            child: Text(
+              'Scan & pay',
+              style: TextStyle(
+                fontFamily: FinStackType.display,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: _cameraPillBg,
-              border: Border.all(color: FinStackColors.brandYellow, width: 2.5),
+          IconButton(
+            icon: Icon(
+              _torchOn ? Icons.flash_on : Icons.flash_off,
+              color: _torchOn ? receiptPaper : Colors.white,
             ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'SCAN & PAY',
-                  style: TextStyle(
-                    fontFamily: FinStackType.display,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .4,
-                    color: Colors.white,
-                  ),
-                ),
-                SizedBox(width: 8),
-                BrutalTag(label: 'UPI'),
-              ],
-            ),
+            tooltip: 'Torch',
+            onPressed: _toggleTorch,
           ),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                BrutalIconButton(
-                  icon: _torchOn ? Icons.flash_on : Icons.flash_off,
-                  tooltip: 'Torch',
-                  color: _torchOn ? FinStackColors.brandYellow : Colors.white,
-                  onPressed: _toggleTorch,
-                ),
-                const SizedBox(width: 8),
-                BrutalIconButton(
-                  icon: Icons.cameraswitch,
-                  tooltip: 'Switch camera',
-                  color: Colors.white,
-                  onPressed: _switchCamera,
-                ),
-              ],
-            ),
+          IconButton(
+            icon: const Icon(Icons.cameraswitch, color: Colors.white),
+            tooltip: 'Switch camera',
+            onPressed: _switchCamera,
           ),
         ],
       ),
@@ -426,53 +388,14 @@ class _ScanPayPageState extends State<ScanPayPage>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: FinStackColors.brandYellow,
-                  border: Border.all(
-                    color: FinStackColors.onSurface,
-                    width: 2.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: FinStackColors.shadow,
-                      offset: Offset(2.5, 2.5),
-                      blurRadius: 0,
-                    ),
-                  ],
-                ),
-                child: const Icon(Icons.qr_code_2, size: 22),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'POINT AT A UPI QR',
-                      style: TextStyle(
-                        fontFamily: FinStackType.display,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Payee, UPI ID and amount are read automatically.',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.35,
-                        color: FinStackColors.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+          Text(
+            'Scan a UPI code',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Check the payee and amount before opening your UPI app.',
+            style: Theme.of(context).textTheme.bodySmall,
           ),
           if (_scanError != null) ...[
             const SizedBox(height: 12),
@@ -572,82 +495,41 @@ class _ScanPayPageState extends State<ScanPayPage>
           child: ListView(
             padding: const EdgeInsets.all(14),
             children: [
-              BrutalCard(
-                color: FinStackColors.errorContainer,
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 42,
-                          height: 42,
-                          decoration: BoxDecoration(
-                            color: FinStackColors.brandYellow,
-                            border: Border.all(
-                              color: FinStackColors.onSurface,
-                              width: 2.5,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: FinStackColors.shadow,
-                                offset: Offset(2.5, 2.5),
-                                blurRadius: 0,
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.no_photography_outlined,
-                            size: 22,
-                          ),
-                        ),
-                        const SizedBox(width: 11),
-                        Expanded(
-                          child: Text(
-                            title,
-                            style: const TextStyle(
-                              fontFamily: FinStackType.display,
-                              fontSize: 17,
-                              fontWeight: FontWeight.w700,
-                              height: 1.15,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      message,
-                      style: const TextStyle(
-                        fontSize: 12.5,
-                        height: 1.45,
-                        fontWeight: FontWeight.w600,
+              LedgerHeading(
+                title: title,
+                icon: Icons.no_photography_outlined,
+                color: ledgerPeach,
+                note: message,
+                footer: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      BrutalButton(
+                        block: true,
+                        label: 'Retry camera',
+                        icon: Icons.refresh,
+                        onPressed: () async {
+                          setState(() => _cameraException = null);
+                          try {
+                            await _scanner.start();
+                          } catch (_) {
+                            _snack(
+                              'Camera still unavailable. Use manual entry.',
+                            );
+                          }
+                        },
                       ),
-                    ),
-                    const SizedBox(height: 14),
-                    BrutalButton(
-                      block: true,
-                      label: 'Retry camera',
-                      icon: Icons.refresh,
-                      onPressed: () async {
-                        setState(() => _cameraException = null);
-                        try {
-                          await _scanner.start();
-                        } catch (_) {
-                          _snack('Camera still unavailable. Use manual entry.');
-                        }
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    BrutalButton(
-                      block: true,
-                      color: Colors.white,
-                      label: 'Enter UPI ID manually',
-                      icon: Icons.keyboard,
-                      onPressed: _enterManually,
-                    ),
-                  ],
+                      const SizedBox(height: 8),
+                      BrutalButton(
+                        block: true,
+                        color: FinStackColors.surface,
+                        label: 'Enter UPI ID manually',
+                        icon: Icons.keyboard,
+                        onPressed: _enterManually,
+                      ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 14),

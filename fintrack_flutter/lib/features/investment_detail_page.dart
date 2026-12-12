@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/finance_transactions.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
@@ -634,38 +635,23 @@ class _InvestmentDetailPageState extends State<InvestmentDetailPage> {
     );
   }
 
-  Widget _headerCard(Map<String, dynamic> detail) => BrutalCard(
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 4,
-                children: [
-                  Text(
-                    (_typeLabels[_type] ?? 'Investment').toUpperCase(),
-                    style: FinStackType.caption,
-                  ),
-                  Text(
-                    _nameOf(detail),
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  if ('${detail['ticker'] ?? ''}'.trim().isNotEmpty)
-                    Text('${detail['ticker']}', style: FinStackType.caption),
-                ],
-              ),
+  Widget _headerCard(Map<String, dynamic> detail) => LedgerHeading(
+    title: _nameOf(detail),
+    icon: Icons.show_chart,
+    color: reportGreen,
+    period: _typeLabels[_type] ?? 'Investment',
+    note: '${detail['ticker'] ?? ''}'.trim().isEmpty
+        ? null
+        : '${detail['ticker']}',
+    footer: widget.onEdit == null && widget.onDelete == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: WorkspaceItemActions(onEdit: _edit, onRemove: _remove),
             ),
-            if (widget.onEdit != null || widget.onDelete != null)
-              WorkspaceItemActions(onEdit: _edit, onRemove: _remove),
-          ],
-        ),
-      ],
-    ),
+          ),
   );
 
   Widget _noticeCard(String text) => BrutalCard(

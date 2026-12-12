@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/workspace.dart';
 import '../core/format.dart';
 import '../widgets/states.dart';
@@ -103,10 +104,6 @@ class _BudgetsPageState extends State<BudgetsPage> {
     final monthLabel = monthYearLabel(DateTime.now());
     return WorkspaceScaffold(
       title: 'Budgets',
-      action: BrutalTag(
-        label: monthLabel,
-        color: FinStackColors.surfaceContainer,
-      ),
       body: loading
           ? const BrutalLoading(label: 'Loading budgets…', cards: 2)
           : error != null
@@ -117,45 +114,67 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
                 children: [
+                  LedgerHeading(
+                    title: 'Spending limits',
+                    color: receiptPaper,
+                    icon: Icons.savings_outlined,
+                    period: monthLabel,
+                    note:
+                        '${items.length} budget${items.length == 1 ? '' : 's'}',
+                  ),
+                  const SizedBox(height: 14),
                   BrutalCard(
-                    child: Column(
-                      spacing: 10,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    padding: EdgeInsets.zero,
+                    child: ExpansionTile(
+                      initiallyExpanded: items.isEmpty,
+                      title: const Text('New budget'),
+                      leading: const Icon(Icons.add),
+                      childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
                       children: [
-                        const BrutalSectionTitle(title: 'New budget'),
-                        DropdownButtonFormField<String>(
-                          initialValue: scope,
-                          decoration: const InputDecoration(labelText: 'Scope'),
-                          items: const ['FAMILY', 'CATEGORY', 'MEMBER']
-                              .map(
-                                (value) => DropdownMenuItem(
-                                  value: value,
-                                  child: Text(value),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (value) {
-                            if (value != null) setState(() => scope = value);
-                          },
-                        ),
-                        if (scope == 'CATEGORY')
-                          BrutalField(
-                            label: 'Category',
-                            controller: categoryCtrl,
-                            hint: 'e.g. Dining, Travel',
-                          ),
-                        BrutalField(
-                          label: 'Amount ₹',
-                          controller: amountCtrl,
-                          hint: 'e.g. 5000',
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                        ),
-                        BrutalButton(
-                          label: saving ? 'Saving…' : 'Save budget',
-                          block: true,
-                          onPressed: saving ? null : save,
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 10,
+                          children: [
+                            DropdownButtonFormField<String>(
+                              initialValue: scope,
+                              decoration: const InputDecoration(
+                                labelText: 'Scope',
+                              ),
+                              items: const ['FAMILY', 'CATEGORY', 'MEMBER']
+                                  .map(
+                                    (value) => DropdownMenuItem(
+                                      value: value,
+                                      child: Text(value),
+                                    ),
+                                  )
+                                  .toList(),
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => scope = value);
+                                }
+                              },
+                            ),
+                            if (scope == 'CATEGORY')
+                              BrutalField(
+                                label: 'Category',
+                                controller: categoryCtrl,
+                                hint: 'e.g. Dining, Travel',
+                              ),
+                            BrutalField(
+                              label: 'Amount ₹',
+                              controller: amountCtrl,
+                              hint: 'e.g. 5000',
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                            ),
+                            BrutalButton(
+                              label: saving ? 'Saving…' : 'Save budget',
+                              block: true,
+                              onPressed: saving ? null : save,
+                            ),
+                          ],
                         ),
                       ],
                     ),

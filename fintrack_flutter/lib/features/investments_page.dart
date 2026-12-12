@@ -3,6 +3,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/finance_transactions.dart';
 import '../widgets/states.dart';
@@ -175,6 +176,8 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                 const WorkspaceIntro(
                   'Portfolio',
                   'Stocks, mutual funds, FDs and real estate.',
+                  icon: Icons.show_chart,
+                  color: reportGreen,
                 ),
                 const SizedBox(height: 12),
                 IntrinsicHeight(
@@ -476,11 +479,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
     );
   }
 
-  Widget _positionValue(
-    String label,
-    num? value, {
-    Color? color,
-  }) => Column(
+  Widget _positionValue(String label, num? value, {Color? color}) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text(label.toUpperCase(), style: FinStackType.caption),

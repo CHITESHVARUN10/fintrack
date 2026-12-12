@@ -3,6 +3,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
 
@@ -134,10 +135,7 @@ class _TaxPageState extends State<TaxPage> {
                 ),
               ),
               if (recommended)
-                BrutalTag(
-                  label: 'Recommended',
-                  color: FinStackColors.surface,
-                ),
+                BrutalTag(label: 'Recommended', color: FinStackColors.surface),
             ],
           ),
           for (final field in const [
@@ -185,6 +183,8 @@ class _TaxPageState extends State<TaxPage> {
                 const WorkspaceIntro(
                   'Tax calculator',
                   'Compare the Old and New regimes for FY 2025–26.',
+                  icon: Icons.calculate_outlined,
+                  color: ledgerBlue,
                 ),
                 const SizedBox(height: 12),
                 _manualEstimate(),

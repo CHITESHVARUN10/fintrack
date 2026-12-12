@@ -683,13 +683,13 @@ void main() {
             raw: 'asha@upi',
             payeeVpa: 'asha@upi',
             payeeName: 'Asha',
-            amountPaise: 5000,
+            amountPaise: 5050,
           ),
         ),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('PAY ₹50 IN UPI APP'));
+    await tester.tap(find.text('PAY ₹50.50 IN UPI APP'));
     await tester.pumpAndSettle();
 
     expect(find.text('PAY THIS ONE INSIDE THE UPI APP'), findsOneWidget);

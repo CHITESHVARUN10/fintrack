@@ -4,6 +4,7 @@ import '../core/auth_state.dart';
 import '../core/bank_import.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/workspace.dart';
 import 'budgets_page.dart';
 import 'family_dashboard_page.dart';
@@ -19,17 +20,6 @@ import 'subscriptions_page.dart';
 import 'tax_page.dart';
 import 'vendors_page.dart';
 
-String _initials(String name) {
-  final parts = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
-
 class _WorkspaceEntry {
   final String label;
   final IconData icon;
@@ -42,65 +32,37 @@ List<_WorkspaceEntry> _workspace(BankImport bankImport) => <_WorkspaceEntry>[
   _WorkspaceEntry(
     'Family board',
     Icons.analytics,
-    FinStackColors.tertiary,
+    reportGreen,
     (_) => const WorkspaceScaffold(
       title: 'Family dashboard',
       body: FamilyDashboardPage(),
     ),
   ),
-  _WorkspaceEntry(
-    'Income',
-    Icons.wallet,
-    FinStackColors.accentGreen,
-    (_) => IncomePage(),
-  ),
+  _WorkspaceEntry('Income', Icons.wallet, reportGreen, (_) => IncomePage()),
   _WorkspaceEntry(
     'Import',
     Icons.upload_file,
-    FinStackColors.accentOrange,
+    ledgerLavender,
     (_) => ImportPageWidget(bankImport: bankImport),
   ),
-  _WorkspaceEntry(
-    'Budgets',
-    Icons.savings,
-    FinStackColors.brandYellow,
-    (_) => BudgetsPage(),
-  ),
-  _WorkspaceEntry(
-    'Vendors',
-    Icons.store,
-    FinStackColors.accentPink,
-    (_) => VendorsPage(),
-  ),
+  _WorkspaceEntry('Budgets', Icons.savings, receiptPaper, (_) => BudgetsPage()),
+  _WorkspaceEntry('Vendors', Icons.store, ledgerPeach, (_) => VendorsPage()),
   _WorkspaceEntry(
     'Subscriptions',
     Icons.autorenew,
-    FinStackColors.accentPurple,
+    ledgerLavender,
     (_) => SubscriptionsPage(),
   ),
   _WorkspaceEntry(
     'Investments',
     Icons.trending_up,
-    FinStackColors.accentGreen,
+    reportGreen,
     (_) => InvestmentsPage(),
   ),
-  _WorkspaceEntry(
-    'Tax',
-    Icons.calculate,
-    FinStackColors.accentOrange,
-    (_) => TaxPage(),
-  ),
-  _WorkspaceEntry(
-    'Reports',
-    Icons.bar_chart,
-    FinStackColors.accentBlue,
-    (_) => ReportsPage(),
-  ),
+  _WorkspaceEntry('Tax', Icons.calculate, ledgerBlue, (_) => TaxPage()),
+  _WorkspaceEntry('Reports', Icons.bar_chart, ledgerBlue, (_) => ReportsPage()),
 ];
 
-/// The account tab: identity at the top, then the two things people reach for
-/// daily (notifications, settings), then everything else folded into one
-/// workspace grid. This is what keeps the bottom bar to five destinations.
 class ProfileHubPage extends ConsumerWidget {
   const ProfileHubPage({super.key, required this.bankImport});
 
@@ -130,75 +92,12 @@ class ProfileHubPage extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 19, 28),
       children: [
-        BrutalCard(
-          color: FinStackColors.accentSurface,
-          child: Row(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: FinStackColors.surface,
-                  border: Border.all(color: FinStackColors.onSurface, width: 3),
-                  boxShadow: [
-                    BoxShadow(
-                      color: FinStackColors.shadow,
-                      offset: const Offset(3, 3),
-                      blurRadius: 0,
-                    ),
-                  ],
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _initials(name),
-                  style: const TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.isEmpty ? 'FinStack member' : name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontFamily: FinStackType.display,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (email.isNotEmpty)
-                      Text(
-                        email,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontFamily: FinStackType.mono,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        BrutalTag(label: role, color: FinStackColors.surface),
-                        const SizedBox(width: 6),
-                        const BrutalTag(
-                          label: 'FinStack',
-                          color: FinStackColors.tertiary,
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        LedgerHeading(
+          title: name.isEmpty ? 'FinStack member' : name,
+          icon: Icons.account_circle_outlined,
+          color: ledgerLavender,
+          period: role.toUpperCase(),
+          note: email.isEmpty ? null : email,
         ),
         const SizedBox(height: 12),
         _HubRow(
@@ -215,11 +114,8 @@ class ProfileHubPage extends ConsumerWidget {
           label: 'Privacy & sharing',
           subtitle: 'Choose which months your family can see',
           color: FinStackColors.accentPurple,
-          onTap: () => _push(
-            context,
-            'PRIVACY & SHARING',
-            const FamilySharingPage(),
-          ),
+          onTap: () =>
+              _push(context, 'PRIVACY & SHARING', const FamilySharingPage()),
         ),
         const SizedBox(height: 8),
         _HubRow(
@@ -245,7 +141,7 @@ class ProfileHubPage extends ConsumerWidget {
           clipBehavior: Clip.none,
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
+            crossAxisCount: MediaQuery.sizeOf(context).width >= 700 ? 3 : 2,
             mainAxisSpacing: 10,
             crossAxisSpacing: 10,
             mainAxisExtent:
@@ -295,7 +191,7 @@ class _HubRow extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(10),
-        decoration: brutal(border: 2, shadow: 3),
+        decoration: brutal(border: 1.5, shadow: 0),
         child: Row(
           children: [
             Container(
@@ -305,11 +201,7 @@ class _HubRow extends StatelessWidget {
                 color: color,
                 border: Border.all(color: FinStackColors.onSurface, width: 2),
               ),
-              child: Icon(
-                icon,
-                size: 19,
-                color: FinStackColors.inkOn(color),
-              ),
+              child: Icon(icon, size: 19, color: FinStackColors.inkOn(color)),
             ),
             const SizedBox(width: 10),
             Expanded(
@@ -355,7 +247,7 @@ class _WorkspaceTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: brutal(border: 2, shadow: 3),
+        decoration: brutal(border: 1.5, shadow: 0),
         child: Row(
           children: [
             Container(

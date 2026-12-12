@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 
 const _monthNames = [
@@ -122,27 +123,12 @@ class _FamilySharingPageState extends State<FamilySharingPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
       children: [
-        Text(
-          'Choose which months your family can see.',
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        const SizedBox(height: 12),
-        BrutalCard(
-          color: FinStackColors.brandYellow,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('OFF BY DEFAULT', style: FinStackType.caption),
-              const SizedBox(height: 6),
-              const Text(
-                'Every month starts private. Share a month to include its '
-                'transactions in family activity, totals and statistics. '
-                'Marking one transaction private keeps it hidden even after '
-                'the month is shared.',
-                style: TextStyle(fontSize: 12, height: 1.45),
-              ),
-            ],
-          ),
+        const LedgerHeading(
+          title: 'Shared months',
+          color: reportGreen,
+          icon: Icons.lock_outline,
+          note:
+              'Months start private. Share a month to include its transactions in family activity, totals and statistics. Individual transactions marked private stay hidden.',
         ),
         const SizedBox(height: 14),
         if (_loading)

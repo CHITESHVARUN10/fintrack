@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/bank_import.dart';
 import '../core/auth_state.dart';
-import '../core/format.dart';
-import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
 import '../widgets/workspace.dart';
 import 'dashboard_page.dart';
@@ -178,32 +176,6 @@ class _ShellState extends ConsumerState<Shell> {
     title: FinStackTitle(
       tab == _Tab.statistics ? 'Statistics' : _items[tab.index].label,
     ),
-    actions: [
-      if (tab == _Tab.home)
-        Padding(
-          padding: EdgeInsets.only(right: 14),
-          child: BrutalTag(
-            label: 'Individual',
-            color: FinStackColors.surfaceContainer,
-          ),
-        ),
-      if (tab == _Tab.statistics)
-        Padding(
-          padding: const EdgeInsets.only(right: 14),
-          child: BrutalTag(
-            label: monthYearLabel(DateTime.now()),
-            color: FinStackColors.surfaceContainer,
-          ),
-        ),
-      if (tab == _Tab.profile)
-        Padding(
-          padding: EdgeInsets.only(right: 14),
-          child: BrutalTag(
-            label: 'Live',
-            color: FinStackColors.surfaceContainer,
-          ),
-        ),
-    ],
   );
 
   @override

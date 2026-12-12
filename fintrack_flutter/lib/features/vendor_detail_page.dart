@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/spending_trend.dart' show spendingDelta;
 import '../widgets/states.dart';
@@ -572,9 +573,10 @@ class _VendorDetailPageState extends State<VendorDetailPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
               children: [
-                Text(
-                  vendorName(vendor),
-                  style: Theme.of(context).textTheme.headlineMedium,
+                LedgerHeading(
+                  title: vendorName(vendor),
+                  icon: Icons.storefront_outlined,
+                  color: ledgerPeach,
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<int>(

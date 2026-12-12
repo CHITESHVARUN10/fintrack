@@ -69,27 +69,26 @@ const lightPalette = FinStackPalette(
   scrim: Color(0x8A11110E),
 );
 
-// Night ledger: warm charcoal paper, cream ink, black offset shadows. The
-// electric accents are unchanged, so yellow still behaves like a highlighter.
+// Night ledger: graphite paper with subtle olive surfaces and high-contrast ink.
 const darkPalette = FinStackPalette(
   brightness: Brightness.dark,
-  onSurface: Color(0xFFF4EEDC),
-  onSurfaceVariant: Color(0xFFB7AD97),
-  surface: Color(0xFF1B1914),
-  surfaceLow: Color(0xFF12110E),
-  surfaceContainer: Color(0xFF221F18),
-  surfaceHigh: Color(0xFF2A261D),
-  surfaceVariant: Color(0xFF322D22),
-  outlineVariant: Color(0xFF4A4334),
+  onSurface: Color(0xFFEEF0E5),
+  onSurfaceVariant: Color(0xFFB9BFAD),
+  surface: Color(0xFF1C1F19),
+  surfaceLow: Color(0xFF11130F),
+  surfaceContainer: Color(0xFF242821),
+  surfaceHigh: Color(0xFF2D3229),
+  surfaceVariant: Color(0xFF363D32),
+  outlineVariant: Color(0xFF50594A),
   accentSurface: Color(0xFF423800),
   shadow: Color(0xFF050504),
   inverseSurface: Color(0xFF070605),
-  onInverse: Color(0xFFF4EEDC),
+  onInverse: Color(0xFFEEF0E5),
   errorContainer: Color(0xFF4A131B),
   onErrorContainer: Color(0xFFFFB4C0),
   successContainer: Color(0xFF0F2A1B),
   successInk: Color(0xFF7BE3A7),
-  chartGrid: Color(0x33F4EEDC),
+  chartGrid: Color(0x26EEF0E5),
   scrim: Color(0xCC000000),
 );
 
@@ -112,6 +111,7 @@ class FinStackColors {
   static Color get outlineVariant => _palette.outlineVariant;
   static Color get accentSurface => _palette.accentSurface;
   static Color get shadow => _palette.shadow;
+  static Color get border => isDark ? const Color(0xFF9DA594) : onSurface;
   static Color get inverseSurface => _palette.inverseSurface;
   static Color get onInverse => _palette.onInverse;
   static Color get errorContainer => _palette.errorContainer;
@@ -121,12 +121,18 @@ class FinStackColors {
   static Color get chartGrid => _palette.chartGrid;
   static Color get scrim => _palette.scrim;
 
-  // Ink that reads on any filled swatch: dark ink on yellow/cyan, cream on
-  // charcoal or the deep gold accent surface.
-  static Color inkOn(Color background) =>
-      ThemeData.estimateBrightnessForColor(background) == Brightness.dark
-      ? _palette.onInverse
-      : lightPalette.onSurface;
+  /// Choose the ink with the higher contrast on the actual fill, including
+  /// mid-tone chart and status accents.
+  static Color inkOn(Color background) {
+    final luminance = background.computeLuminance();
+    final darkContrast =
+        (luminance + .05) / (lightPalette.onSurface.computeLuminance() + .05);
+    final lightContrast =
+        (darkPalette.onSurface.computeLuminance() + .05) / (luminance + .05);
+    return darkContrast >= lightContrast
+        ? lightPalette.onSurface
+        : darkPalette.onSurface;
+  }
 
   static const brandYellow = Color(0xFFFFE500);
   static const tertiary = Color(0xFF00F0FF);
@@ -164,6 +170,7 @@ class FinStackType {
   // Palette-aware so captions stay muted on cream and readable on charcoal.
   static TextStyle get caption => TextStyle(
     fontFamily: mono,
+    fontFamilyFallback: const [body],
     fontSize: 10,
     fontWeight: FontWeight.w800,
     letterSpacing: .45,
@@ -172,6 +179,7 @@ class FinStackType {
 
   static const amount = TextStyle(
     fontFamily: mono,
+    fontFamilyFallback: [body],
     fontSize: 19,
     fontWeight: FontWeight.w800,
     letterSpacing: -.6,
@@ -185,7 +193,7 @@ BoxDecoration brutal({
   Color? shadowColor,
 }) => BoxDecoration(
   color: color ?? FinStackColors.surface,
-  border: Border.all(color: FinStackColors.onSurface, width: border),
+  border: Border.all(color: FinStackColors.border, width: border),
   boxShadow: [
     if (shadow > 0)
       BoxShadow(
@@ -196,6 +204,19 @@ BoxDecoration brutal({
   ],
 );
 
+SystemUiOverlayStyle finStackSystemBars(FinStackPalette palette) {
+  final dark = palette.brightness == Brightness.dark;
+  final icons = dark ? Brightness.light : Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: icons,
+    statusBarBrightness: palette.brightness,
+    systemNavigationBarColor: palette.surfaceLow,
+    systemNavigationBarDividerColor: palette.surfaceLow,
+    systemNavigationBarIconBrightness: icons,
+  );
+}
+
 ThemeData finStackTheme({bool dark = false}) {
   final palette = dark ? darkPalette : lightPalette;
   final base = ThemeData(
@@ -203,6 +224,7 @@ ThemeData finStackTheme({bool dark = false}) {
     fontFamily: FinStackType.body,
     brightness: palette.brightness,
   );
+  final edge = dark ? const Color(0xFF9DA594) : palette.onSurface;
   final textTheme = base.textTheme.copyWith(
     displayLarge: TextStyle(
       fontFamily: FinStackType.display,
@@ -288,10 +310,23 @@ ThemeData finStackTheme({bool dark = false}) {
           outlineVariant: palette.outlineVariant,
         );
 
+  final surfaces = scheme.copyWith(
+    surfaceContainerLowest: palette.surfaceLow,
+    surfaceContainerLow: palette.surface,
+    surfaceContainer: palette.surfaceContainer,
+    surfaceContainerHigh: palette.surfaceHigh,
+    surfaceContainerHighest: palette.surfaceVariant,
+    inverseSurface: palette.onSurface,
+    onInverseSurface: palette.surfaceLow,
+    errorContainer: palette.errorContainer,
+    onErrorContainer: palette.onErrorContainer,
+    scrim: Colors.black,
+  );
+
   return base.copyWith(
     scaffoldBackgroundColor: palette.surfaceLow,
     canvasColor: palette.surfaceLow,
-    colorScheme: scheme,
+    colorScheme: surfaces,
     textTheme: textTheme,
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
@@ -308,8 +343,7 @@ ThemeData finStackTheme({bool dark = false}) {
       foregroundColor: palette.onSurface,
       toolbarHeight: 56,
       titleSpacing: 14,
-      systemOverlayStyle:
-          dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      systemOverlayStyle: finStackSystemBars(palette),
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: FinStackType.display,
@@ -318,9 +352,7 @@ ThemeData finStackTheme({bool dark = false}) {
         letterSpacing: -0.4,
         color: palette.onSurface,
       ),
-      shape: Border(
-        bottom: BorderSide(color: palette.onSurface, width: 2.5),
-      ),
+      shape: Border(bottom: BorderSide(color: edge, width: 2.5)),
     ),
     drawerTheme: DrawerThemeData(
       backgroundColor: palette.surface,
@@ -331,7 +363,7 @@ ThemeData finStackTheme({bool dark = false}) {
       style: ElevatedButton.styleFrom(
         backgroundColor: FinStackColors.brandYellow,
         foregroundColor: lightPalette.onSurface,
-        side: BorderSide(color: palette.onSurface, width: 2),
+        side: BorderSide(color: edge, width: 2),
         elevation: 0,
         shadowColor: Colors.transparent,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
@@ -347,7 +379,7 @@ ThemeData finStackTheme({bool dark = false}) {
       style: OutlinedButton.styleFrom(
         backgroundColor: palette.surface,
         foregroundColor: palette.onSurface,
-        side: BorderSide(color: palette.onSurface, width: 2),
+        side: BorderSide(color: edge, width: 2),
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
         textStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -364,23 +396,21 @@ ThemeData finStackTheme({bool dark = false}) {
       fillColor: palette.surface,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: palette.onSurface, width: 2),
+        borderSide: BorderSide(color: edge, width: 2),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: palette.onSurface, width: 2),
+        borderSide: BorderSide(color: edge, width: 2),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
-        borderSide: BorderSide(color: palette.onSurface, width: 3),
+        borderSide: BorderSide(color: edge, width: 3),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.zero,
         borderSide: BorderSide(color: palette.onErrorContainer, width: 2),
       ),
-      hintStyle: TextStyle(
-        color: palette.onSurface.withValues(alpha: 0.5),
-      ),
+      hintStyle: TextStyle(color: palette.onSurfaceVariant),
       labelStyle: TextStyle(
         fontWeight: FontWeight.w700,
         fontSize: 12,
@@ -399,14 +429,14 @@ ThemeData finStackTheme({bool dark = false}) {
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
-        side: BorderSide(color: palette.onSurface, width: 3),
+        side: BorderSide(color: edge, width: 3),
       ),
     ),
     chipTheme: ChipThemeData(
       backgroundColor: palette.surface,
-      selectedColor: FinStackColors.accentSurface,
+      selectedColor: palette.accentSurface,
       checkmarkColor: palette.onSurface,
-      side: BorderSide(color: palette.onSurface, width: 2),
+      side: BorderSide(color: edge, width: 2),
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
       labelStyle: TextStyle(
         fontWeight: FontWeight.w800,
@@ -441,7 +471,7 @@ ThemeData finStackTheme({bool dark = false}) {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
-        side: BorderSide(color: palette.onSurface, width: 3),
+        side: BorderSide(color: edge, width: 3),
       ),
       titleTextStyle: TextStyle(
         fontFamily: FinStackType.display,
@@ -465,7 +495,7 @@ ThemeData finStackTheme({bool dark = false}) {
       showDragHandle: false,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
-        side: BorderSide(color: palette.onSurface, width: 3),
+        side: BorderSide(color: edge, width: 3),
       ),
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(
@@ -481,7 +511,7 @@ ThemeData finStackTheme({bool dark = false}) {
       highlightElevation: 1,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.zero,
-        side: BorderSide(color: palette.onSurface, width: 2),
+        side: BorderSide(color: edge, width: 2),
       ),
     ),
     iconTheme: IconThemeData(color: palette.onSurface),

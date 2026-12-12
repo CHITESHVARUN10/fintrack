@@ -14,6 +14,7 @@ import '../core/upi.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/category_picker.dart';
 
 const _monoFallback = <String>[FinStackType.body];
@@ -309,10 +310,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
                 ),
                 decoration: BoxDecoration(
                   color: FinStackColors.surfaceContainer,
-                  border: Border.all(
-                    color: FinStackColors.onSurface,
-                    width: 2,
-                  ),
+                  border: Border.all(color: FinStackColors.onSurface, width: 2),
                 ),
                 child: Row(
                   children: [
@@ -612,7 +610,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
               ),
               const SizedBox(height: 8),
               Text(
-                '${inr((paise ?? widget.request.amountPaise ?? 0) / 100)} to $_payeeName',
+                '${inrPaise(paise ?? widget.request.amountPaise ?? 0)} to $_payeeName',
                 style: TextStyle(
                   fontFamily: FinStackType.mono,
                   fontFamilyFallback: _monoFallback,
@@ -723,7 +721,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
               const SizedBox(height: 16),
               BrutalButton(
                 block: true,
-                label: 'Yes, save ${inr(paise / 100)}',
+                label: 'Yes, save ${inrPaise(paise)}',
                 onPressed: () => Navigator.of(sheetContext).pop(true),
               ),
               const SizedBox(height: 8),
@@ -876,7 +874,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
             children: [
-              _payeeCard(paise),
+              _payeeCard(),
               const SizedBox(height: 14),
               _amountCard(paise),
               const SizedBox(height: 14),
@@ -890,66 +888,28 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _payeeCard(int? paise) {
-    return BrutalCard(
-      color: FinStackColors.accentSurface,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: FinStackColors.surface,
-                  border: Border.all(color: FinStackColors.onSurface, width: 2),
-                ),
-                child: const Icon(Icons.qr_code_2, size: 19),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  _payeeName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontFamily: FinStackType.display,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    height: 1.05,
-                  ),
-                ),
-              ),
-              BrutalTag(
-                label: widget.request.hasAmount
-                    ? 'Amount in QR'
-                    : 'Enter amount',
-                color: FinStackColors.surface,
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SelectableText(
-            widget.request.payeeVpa,
-            style: const TextStyle(
-              fontFamily: FinStackType.mono,
-              fontFamilyFallback: _monoFallback,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+  Widget _payeeCard() {
+    return LedgerHeading(
+      title: _payeeName,
+      color: ledgerPeach,
+      icon: Icons.qr_code_2,
+      note: widget.request.hasAmount ? 'Amount in QR' : 'Enter amount',
+      footer: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SelectableText(
+              widget.request.payeeVpa,
+              style: FinStackType.caption.copyWith(fontSize: 13),
             ),
-          ),
-          if (widget.request.note != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              widget.request.note!,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600),
-            ),
+            if (widget.request.note != null)
+              Text(
+                widget.request.note!,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
           ],
-        ],
+        ),
       ),
     );
   }
@@ -1062,7 +1022,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
           if (paise != null) ...[
             const SizedBox(height: 6),
             Text(
-              inr(paise / 100),
+              inrPaise(paise),
               style: TextStyle(
                 fontFamily: FinStackType.mono,
                 fontFamilyFallback: _monoFallback,
@@ -1224,7 +1184,7 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
                         ),
                       ),
                       Text(
-                        inr((paise ?? 0) / 100),
+                        inrPaise(paise ?? 0),
                         style: const TextStyle(
                           fontFamily: FinStackType.mono,
                           fontFamilyFallback: _monoFallback,
@@ -1299,8 +1259,8 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
                     : paise == null
                     ? 'Enter an amount'
                     : widget.request.isPersonToPerson
-                    ? 'Pay ${inr(paise / 100)} in UPI app'
-                    : 'Pay ${inr(paise / 100)} with UPI app',
+                    ? 'Pay ${inrPaise(paise)} in UPI app'
+                    : 'Pay ${inrPaise(paise)} with UPI app',
                 icon: Icons.open_in_new,
                 fontSize: 13,
                 onPressed: _opening || _saving ? null : _openUpiApp,
@@ -1445,88 +1405,92 @@ class _UpiPayPageState extends State<UpiPayPage> with WidgetsBindingObserver {
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: const EdgeInsets.fromLTRB(14, 14, 14, 24),
               children: [
-                BrutalCard(
-                  color: FinStackColors.surfaceContainer,
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _PaymentCheck(),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Semantics(
-                              header: true,
-                              liveRegion: true,
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    'Payment recorded',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                      color: FinStackColors.onSurfaceVariant,
+                ClipPath(
+                  clipper: const ReceiptEdge(),
+                  child: BrutalCard(
+                    color: receiptPaper,
+                    shadow: 0,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 23),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const _PaymentCheck(),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Semantics(
+                                header: true,
+                                liveRegion: true,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'Payment recorded',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: lightPalette.onSurface,
+                                      ),
                                     ),
-                                  ),
-                                  Text(
-                                    inr(paise / 100),
-                                    style: const TextStyle(
-                                      fontFamily: FinStackType.mono,
-                                      fontFamilyFallback: _monoFallback,
-                                      fontSize: 28,
-                                      fontWeight: FontWeight.w800,
-                                      height: 1.1,
-                                      letterSpacing: -.6,
+                                    Text(
+                                      inrPaise(paise),
+                                      style: const TextStyle(
+                                        fontFamily: FinStackType.mono,
+                                        fontFamilyFallback: _monoFallback,
+                                        fontSize: 28,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.1,
+                                        letterSpacing: -.6,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
+                            ),
+                          ],
+                        ),
+                        Divider(color: lightPalette.onSurface, thickness: 1),
+                        Text(
+                          _payeeName,
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          widget.request.payeeVpa,
+                          style: TextStyle(
+                            fontFamily: FinStackType.mono,
+                            fontFamilyFallback: _monoFallback,
+                            fontSize: 12,
+                            color: lightPalette.onSurface,
+                          ),
+                        ),
+                        if (_utrCtrl.text.trim().isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Text(
+                            'UPI reference: ${_utrCtrl.text.trim()}',
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                        ],
+                        if (needsReview || matched) ...[
+                          const SizedBox(height: 12),
+                          Text(
+                            needsReview
+                                ? 'A similar entry exists. This payment is saved for review.'
+                                : 'Linked to an existing bank transaction.',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                              height: 1.4,
                             ),
                           ),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        _payeeName,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        widget.request.payeeVpa,
-                        style: TextStyle(
-                          fontFamily: FinStackType.mono,
-                          fontFamilyFallback: _monoFallback,
-                          fontSize: 12,
-                          color: FinStackColors.onSurfaceVariant,
-                        ),
-                      ),
-                      if (_utrCtrl.text.trim().isNotEmpty) ...[
-                        const SizedBox(height: 6),
-                        Text(
-                          'UPI reference: ${_utrCtrl.text.trim()}',
-                          style: const TextStyle(fontSize: 12),
-                        ),
                       ],
-                      if (needsReview || matched) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          needsReview
-                              ? 'A similar entry exists. This payment is saved for review.'
-                              : 'Linked to an existing bank transaction.',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
                 if (canEdit) ...[
@@ -1702,10 +1666,7 @@ class _AppRow extends StatelessWidget {
                 ),
               ),
               if (selected)
-                BrutalTag(
-                  label: 'Preferred',
-                  color: FinStackColors.surface,
-                )
+                BrutalTag(label: 'Preferred', color: FinStackColors.surface)
               else if (installed)
                 const BrutalTag(
                   label: 'Installed',

@@ -8,6 +8,7 @@ import '../core/home_widget_service.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/spending_breakdown.dart';
 import 'scan_pay_page.dart';
@@ -169,20 +170,24 @@ class _DashboardPageState extends State<DashboardPage> {
 
   Future<void> load() async {
     final version = ++_requestVersion;
+    final widgetGeneration = FinStackWidgetService.generation;
     setState(() {
       loading = true;
       error = null;
     });
     try {
       final res = await ApiClient.dio.get('/dashboard');
-      if (!mounted) return;
+      if (!mounted || version != _requestVersion) return;
       setState(() {
         data = res.data;
         loadedAt = DateTime.now();
       });
       final snapshot = res.data;
       if (snapshot is Map) {
-        FinStackWidgetService.refreshFromData(snapshot);
+        FinStackWidgetService.refreshFromData(
+          snapshot,
+          generation: widgetGeneration,
+        );
       }
     } catch (_) {
       if (mounted && version == _requestVersion) {
@@ -310,34 +315,12 @@ class _DashboardPageState extends State<DashboardPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 14, 17, 28),
         children: [
-          Row(
-            children: [
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: FinStackColors.accentTeal,
-                  shape: BoxShape.circle,
-                  border: Border.fromBorderSide(
-                    BorderSide(color: FinStackColors.onSurface),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x330E8F8B),
-                      blurRadius: 0,
-                      spreadRadius: 3,
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              Text(
-                'UPDATED ${timeStamp(loadedAt)}',
-                style: FinStackType.caption,
-              ),
-              const Spacer(),
-              BrutalTag(label: month, color: FinStackColors.surface),
-            ],
+          LedgerHeading(
+            title: 'Monthly overview',
+            icon: Icons.account_balance_wallet_outlined,
+            color: receiptPaper,
+            period: month,
+            note: 'Updated ${timeStamp(loadedAt)}',
           ),
           const SizedBox(height: 12),
           Row(
@@ -350,7 +333,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   detail: incomeReceiptCount > 0
                       ? '$incomeReceiptCount receipts · tap'
                       : 'Tap to see receipts',
-                  color: FinStackColors.brandYellow,
+                  color: reportGreen,
                   onTap: _showIncomeBreakdown,
                 ),
               ),
@@ -374,7 +357,7 @@ class _DashboardPageState extends State<DashboardPage> {
                   value: money(
                     _asNum(d['investmentPortfolioValue']?['totalCurrentValue']),
                   ),
-                  color: FinStackColors.accentCyan,
+                  color: FinStackColors.surface,
                   onTap: widget.onInvestments,
                 ),
               ),
@@ -431,11 +414,6 @@ class _DashboardPageState extends State<DashboardPage> {
                                     letterSpacing: -0.2,
                                   ),
                                 ),
-                              ),
-                              SizedBox(width: 6),
-                              BrutalTag(
-                                label: 'New',
-                                color: FinStackColors.brandYellow,
                               ),
                             ],
                           ),
@@ -993,10 +971,7 @@ class _IncomeBreakdownSheetState extends State<_IncomeBreakdownSheet> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        'INCOME RECEIVED',
-                        style: FinStackType.caption,
-                      ),
+                      Text('INCOME RECEIVED', style: FinStackType.caption),
                       Text(
                         widget.month.toUpperCase(),
                         style: FinStackType.caption.copyWith(fontSize: 9),
@@ -1014,10 +989,7 @@ class _IncomeBreakdownSheetState extends State<_IncomeBreakdownSheet> {
               ],
             ),
             const SizedBox(height: 8),
-            Text(
-              inr(total),
-              style: FinStackType.amount.copyWith(fontSize: 28),
-            ),
+            Text(inr(total), style: FinStackType.amount.copyWith(fontSize: 28)),
             if (_planned > 0 || _refunds > 0) ...[
               const SizedBox(height: 10),
               BrutalCard(
@@ -1044,9 +1016,7 @@ class _IncomeBreakdownSheetState extends State<_IncomeBreakdownSheet> {
             const SizedBox(height: 12),
             Row(
               children: [
-                Expanded(
-                  child: Text('RECEIPTS', style: FinStackType.caption),
-                ),
+                Expanded(child: Text('RECEIPTS', style: FinStackType.caption)),
                 Text(
                   loading ? '—' : '${rows.length}',
                   style: FinStackType.caption,
@@ -1085,10 +1055,7 @@ class _IncomeBreakdownSheetState extends State<_IncomeBreakdownSheet> {
     child: Row(
       children: [
         Expanded(child: Text(label, style: FinStackType.caption)),
-        Text(
-          value,
-          style: FinStackType.amount.copyWith(fontSize: 12),
-        ),
+        Text(value, style: FinStackType.amount.copyWith(fontSize: 12)),
       ],
     ),
   );
@@ -1210,7 +1177,8 @@ class _Stat extends StatelessWidget {
     final ink = FinStackColors.inkOn(cardColor);
     final card = BrutalCard(
       color: cardColor,
-      shadow: 3,
+      shadow: 0,
+      border: 1.5,
       padding: const EdgeInsets.all(12),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 59),

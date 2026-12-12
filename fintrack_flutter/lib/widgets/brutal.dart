@@ -25,16 +25,28 @@ class BrutalCard extends StatelessWidget {
     this.shadowColor,
   });
   @override
-  Widget build(BuildContext context) => Container(
-    decoration: brutal(
-      color: color,
-      border: border,
-      shadow: shadow,
-      shadowColor: shadowColor,
-    ),
-    padding: padding,
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    final fill = color ?? Theme.of(context).colorScheme.surface;
+    final foreground = FinStackColors.inkOn(fill);
+    return Container(
+      decoration: brutal(
+        color: fill,
+        border: border,
+        shadow: shadow,
+        shadowColor: shadowColor,
+      ),
+      padding: padding,
+      child: color == null
+          ? child
+          : DefaultTextStyle.merge(
+              style: TextStyle(color: foreground),
+              child: IconTheme.merge(
+                data: IconThemeData(color: foreground),
+                child: child,
+              ),
+            ),
+    );
+  }
 }
 
 class FinStackMark extends StatelessWidget {
@@ -125,7 +137,12 @@ class _BrutalButtonState extends State<BrutalButton> {
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
     final bg = widget.color ?? FinStackColors.brandYellow;
-    final fg = widget.textColor ?? FinStackColors.inkOn(bg);
+    final fill = enabled
+        ? bg
+        : Color.lerp(Theme.of(context).colorScheme.surface, bg, .32)!;
+    final fg = enabled
+        ? widget.textColor ?? FinStackColors.inkOn(fill)
+        : FinStackColors.inkOn(fill);
     final shift = _down && enabled ? 2.0 : 0.0;
     return Semantics(
       button: true,
@@ -152,7 +169,7 @@ class _BrutalButtonState extends State<BrutalButton> {
             transform: Matrix4.translationValues(shift, shift, 0),
             padding: widget.padding,
             decoration: BoxDecoration(
-              color: enabled ? bg : bg.withValues(alpha: 0.45),
+              color: fill,
               border: Border.all(
                 color: _focused
                     ? FinStackColors.accentBlue
@@ -432,7 +449,9 @@ class BrutalGrid extends StatelessWidget {
   Widget build(BuildContext context) {
     return CustomPaint(
       painter: _GridPainter(
-        color: color ?? FinStackColors.onSurface.withValues(alpha: 0.055),
+        color:
+            color ??
+            Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.055),
       ),
       child: child,
     );
@@ -488,10 +507,8 @@ class BrutalBottomNav extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: FinStackColors.surface,
-        border: Border(
-          top: BorderSide(color: FinStackColors.onSurface, width: 3),
-        ),
+        color: Theme.of(context).colorScheme.surface,
+        border: Border(top: BorderSide(color: FinStackColors.border, width: 3)),
       ),
       child: Material(
         color: Colors.transparent,
@@ -503,7 +520,7 @@ class BrutalBottomNav extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 for (var i = 0; i < items.length; i++)
-                  Expanded(child: _item(i)),
+                  Expanded(child: _item(context, i)),
               ],
             ),
           ),
@@ -512,7 +529,7 @@ class BrutalBottomNav extends StatelessWidget {
     );
   }
 
-  Widget _item(int i) {
+  Widget _item(BuildContext context, int i) {
     final item = items[i];
     final active = i == index;
     final isAction = i == actionIndex;
@@ -530,39 +547,34 @@ class BrutalBottomNav extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              if (isAction)
-                Container(
-                  width: 40,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: FinStackColors.accentSurface,
-                    border: Border.all(
-                      color: FinStackColors.onSurface,
-                      width: 2,
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: FinStackColors.shadow,
-                        offset: Offset(3, 3),
-                        blurRadius: 0,
-                      ),
-                    ],
-                  ),
-                  child: Icon(item.icon, size: 21),
-                )
-              else
-                Container(
-                  width: 34,
-                  height: 28,
-                  decoration: active
-                      ? brutal(
-                          color: FinStackColors.accentSurface,
-                          border: 2,
-                          shadow: 2,
-                        )
+              AnimatedContainer(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 150),
+                curve: Curves.easeOut,
+                width: isAction ? 39 : 34,
+                height: 29,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: isAction
+                      ? FinStackColors.brandYellow
+                      : active
+                      ? FinStackColors.onSurface
+                      : Colors.transparent,
+                  border: isAction
+                      ? Border.all(color: FinStackColors.border, width: 2)
                       : null,
-                  child: Icon(item.icon, size: 19),
                 ),
+                child: Icon(
+                  item.icon,
+                  size: 19,
+                  color: isAction
+                      ? lightPalette.onSurface
+                      : active
+                      ? FinStackColors.surface
+                      : FinStackColors.onSurfaceVariant,
+                ),
+              ),
               const SizedBox(height: 3),
               Text(
                 item.label.toUpperCase(),

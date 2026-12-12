@@ -4,17 +4,7 @@ import '../core/api_client.dart';
 import '../core/auth_state.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
-
-String _initials(String name) {
-  final parts = name
-      .trim()
-      .split(RegExp(r'\s+'))
-      .where((p) => p.isNotEmpty)
-      .toList();
-  if (parts.isEmpty) return '?';
-  if (parts.length == 1) return parts[0].substring(0, 1).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
-}
+import '../widgets/ledger_heading.dart';
 
 /// Mirrors website Profile/Settings: account, family setup, members,
 /// notifications, server URL and logout. Family creation/joining lives here
@@ -288,69 +278,12 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
       children: [
-        BrutalCard(
-          child: Row(
-            children: [
-              Container(
-                width: 50,
-                height: 50,
-                decoration: BoxDecoration(
-                  color: FinStackColors.brandYellow,
-                  border: Border.all(width: 3, color: FinStackColors.onSurface),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  _initials(name),
-                  style: const TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name.isEmpty ? '—' : name,
-                      style: const TextStyle(
-                        fontFamily: FinStackType.display,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    Text(
-                      email,
-                      style: FinStackType.caption.copyWith(fontSize: 11.5),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        border: Border.all(
-                          width: 2,
-                          color: FinStackColors.onSurface,
-                        ),
-                      ),
-                      child: Text(
-                        role.toUpperCase(),
-                        style: const TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
+        LedgerHeading(
+          title: name.isEmpty ? 'FinStack member' : name,
+          icon: Icons.account_circle_outlined,
+          color: ledgerLavender,
+          period: role.toUpperCase(),
+          note: email.isEmpty ? null : email,
         ),
         const SizedBox(height: 12),
         _familySection(),

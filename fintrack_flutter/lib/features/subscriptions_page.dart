@@ -4,6 +4,7 @@ import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
 
@@ -199,6 +200,8 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
           const WorkspaceIntro(
             'Billing records',
             'Monthly and yearly subscriptions and their linked payments.',
+            icon: Icons.event_repeat,
+            color: ledgerLavender,
           ),
           const SizedBox(height: 12),
           Row(
@@ -626,11 +629,7 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
     }
   }
 
-  Widget _txTile(
-    Map item, {
-    bool canLink = false,
-    bool canUnlink = false,
-  }) {
+  Widget _txTile(Map item, {bool canLink = false, bool canUnlink = false}) {
     final rawDate = '${item['occurredAt'] ?? item['date'] ?? ''}';
     final date = DateTime.tryParse(rawDate)?.toLocal();
     final id = item['_id'] ?? item['id'];
@@ -667,9 +666,7 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
                   horizontal: 9,
                   vertical: 10,
                 ),
-                onPressed: _linkingId == null
-                    ? () => _linkPayment(item)
-                    : null,
+                onPressed: _linkingId == null ? () => _linkPayment(item) : null,
               )
             else if (canUnlink && id != null)
               BrutalButton(
@@ -715,36 +712,36 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
               children: [
-                BrutalCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 8,
-                    children: [
-                      Text(
-                        '${data['name'] ?? ''}',
-                        style: Theme.of(context).textTheme.titleLarge,
-                      ),
-                      Text(
-                        '${inr((data['amount'] as num?) ?? 0)} · ${data['frequency'] ?? 'monthly'} · day ${data['billingDate'] ?? 1}',
-                        style: FinStackType.amount.copyWith(fontSize: 16),
-                      ),
-                      Text(
-                        '${data['category'] ?? 'Other'} · ${data['paymentMethod'] ?? ''}'
-                        '\n${data['autoRenew'] == true ? 'Renews automatically.' : 'Manual renewal.'}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                      if ('${data['notes'] ?? ''}'.isNotEmpty)
-                        Text('${data['notes']}'),
-                      BrutalButton(
-                        label: 'Record payment',
-                        onPressed: openRecordPayment,
-                      ),
-                      BrutalButton(
-                        label: 'Change price',
-                        color: FinStackColors.surface,
-                        onPressed: openPriceChange,
-                      ),
-                    ],
+                LedgerHeading(
+                  title: '${data['name'] ?? 'Subscription'}',
+                  color: ledgerLavender,
+                  icon: Icons.event_repeat,
+                  period:
+                      '${inr((data['amount'] as num?) ?? 0)} · ${data['frequency'] ?? 'monthly'} · day ${data['billingDate'] ?? 1}',
+                  footer: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 8,
+                      children: [
+                        Text(
+                          '${data['category'] ?? 'Other'} · ${data['paymentMethod'] ?? ''}'
+                          '\n${data['autoRenew'] == true ? 'Renews automatically.' : 'Manual renewal.'}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                        if ('${data['notes'] ?? ''}'.isNotEmpty)
+                          Text('${data['notes']}'),
+                        BrutalButton(
+                          label: 'Record payment',
+                          onPressed: openRecordPayment,
+                        ),
+                        BrutalButton(
+                          label: 'Change price',
+                          color: FinStackColors.surface,
+                          onPressed: openPriceChange,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -883,10 +880,7 @@ class _RecordPaymentFormState extends State<_RecordPaymentForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
-              'RECORD PAYMENT',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-            ),
+            const WorkspaceSheetTitle('Record payment'),
             if (error != null) ...[
               const SizedBox(height: 8),
               Text(
@@ -1063,9 +1057,8 @@ class _SubscriptionFormState extends State<_SubscriptionForm> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              widget.initial != null ? 'EDIT SUBSCRIPTION' : 'ADD SUBSCRIPTION',
-              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+            WorkspaceSheetTitle(
+              widget.initial != null ? 'Edit subscription' : 'Add subscription',
             ),
             if (error != null) ...[
               const SizedBox(height: 8),

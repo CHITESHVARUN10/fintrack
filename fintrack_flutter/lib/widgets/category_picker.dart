@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../core/ledger_categories.dart';
 import '../theme/finstack_theme.dart';
-import 'brutal.dart';
+import 'workspace.dart';
 
 Future<String?> _createCategory(BuildContext context) => showDialog<String>(
   context: context,
@@ -191,26 +191,9 @@ class _CategoryPickerState extends State<_CategoryPicker> {
                 padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
                 child: Column(
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              'Choose ${widget.label.toLowerCase()}',
-                              style: Theme.of(context).textTheme.titleLarge,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        BrutalIconButton(
-                          icon: Icons.close,
-                          tooltip: 'Close category picker',
-                          size: 44,
-                          color: FinStackColors.surfaceContainer,
-                          onPressed: () => Navigator.of(context).pop(),
-                        ),
-                      ],
+                    WorkspaceSheetTitle(
+                      'Choose ${widget.label.toLowerCase()}',
+                      closeLabel: 'Close category picker',
                     ),
                     const SizedBox(height: 10),
                     TextField(

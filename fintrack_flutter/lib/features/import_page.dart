@@ -5,6 +5,7 @@ import '../core/api_client.dart';
 import '../core/bank_import.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../widgets/workspace.dart';
 
 class ImportPageWidget extends StatefulWidget {
@@ -227,13 +228,15 @@ class _ImportPageWidgetState extends State<ImportPageWidget> {
   Widget build(BuildContext context) {
     return WorkspaceScaffold(
       title: 'Import',
-      action: BrutalTag(
-        label: 'CSV / AI',
-        color: FinStackColors.surfaceContainer,
-      ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
         children: [
+          const LedgerHeading(
+            title: 'Import transactions',
+            color: ledgerLavender,
+            icon: Icons.file_download_outlined,
+          ),
+          const SizedBox(height: 12),
           ListenableBuilder(
             listenable: widget.bankImport,
             builder: (context, _) => _bankCard(widget.bankImport),

@@ -190,6 +190,7 @@ class _SpendingTrendState extends State<SpendingTrend> {
     List<SpendingBucket> buckets,
     int selected,
   ) {
+    final ink = Theme.of(context).colorScheme.onSurface;
     final peak = buckets.fold<int>(
       0,
       (max, bucket) => math.max(max, bucket.paise),
@@ -270,6 +271,7 @@ class _SpendingTrendState extends State<SpendingTrend> {
                                 selected,
                                 max,
                                 reveal,
+                                ink,
                               ),
                               child: const SizedBox.expand(),
                             ),
@@ -368,17 +370,18 @@ int _axisCeiling(int value) {
 }
 
 class _TrendBars extends CustomPainter {
-  _TrendBars(this.buckets, this.selected, this.max, this.reveal);
+  _TrendBars(this.buckets, this.selected, this.max, this.reveal, this.ink);
 
   final List<SpendingBucket> buckets;
   final int selected;
   final int max;
   final double reveal;
+  final Color ink;
 
   @override
   void paint(Canvas canvas, Size size) {
     final grid = Paint()
-      ..color = FinStackColors.onSurface.withValues(alpha: .12)
+      ..color = ink.withValues(alpha: .12)
       ..strokeWidth = 1;
     canvas.drawLine(
       Offset(0, size.height / 2),
@@ -390,12 +393,11 @@ class _TrendBars extends CustomPainter {
     final barWidth = math.max(1.5, math.min(30.0, step - 2.5));
     const topPadding = 4.0;
     final usable = math.max(0.0, size.height - topPadding);
-    final column = Paint()
-      ..color = FinStackColors.onSurface.withValues(alpha: .08);
+    final column = Paint()..color = ink.withValues(alpha: .08);
     final fill = Paint()..color = FinStackColors.accentPurple;
-    final activeFill = Paint()..color = FinStackColors.onSurface;
+    final activeFill = Paint()..color = ink;
     final cap = Paint()
-      ..color = FinStackColors.onSurface
+      ..color = ink
       ..strokeWidth = 1.5;
     for (var i = 0; i < buckets.length; i++) {
       final left = step * i;
@@ -426,5 +428,6 @@ class _TrendBars extends CustomPainter {
       oldDelegate.buckets != buckets ||
       oldDelegate.selected != selected ||
       oldDelegate.max != max ||
-      oldDelegate.reveal != reveal;
+      oldDelegate.reveal != reveal ||
+      oldDelegate.ink != ink;
 }

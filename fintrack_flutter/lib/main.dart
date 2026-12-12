@@ -66,18 +66,7 @@ class _FinStackAppState extends ConsumerState<FinStackApp>
     final dark =
         mode == ThemeMode.dark || (mode == ThemeMode.system && platformDark);
     FinStackColors.setDark(dark);
-    SystemChrome.setSystemUIOverlayStyle(
-      SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
-        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-        systemNavigationBarColor: FinStackColors.surfaceLow,
-        systemNavigationBarDividerColor: FinStackColors.surfaceLow,
-        systemNavigationBarIconBrightness: dark
-            ? Brightness.light
-            : Brightness.dark,
-      ),
-    );
+    final systemBars = finStackSystemBars(dark ? darkPalette : lightPalette);
 
     Widget home;
     if (auth.loading) {
@@ -96,11 +85,9 @@ class _FinStackAppState extends ConsumerState<FinStackApp>
       theme: finStackTheme(),
       darkTheme: finStackTheme(dark: true),
       themeMode: mode,
-      themeAnimationDuration: const Duration(milliseconds: 180),
+      themeAnimationDuration: Duration.zero,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: dark
-            ? SystemUiOverlayStyle.light
-            : SystemUiOverlayStyle.dark,
+        value: systemBars,
         child: child ?? const SizedBox.shrink(),
       ),
       home: home,
@@ -118,36 +105,42 @@ class _BootSplash extends StatelessWidget {
         child: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const FinStackMark(size: 84),
-                const SizedBox(height: 16),
-                const Text(
-                  'FINSTACK',
-                  style: TextStyle(
-                    fontFamily: FinStackType.display,
-                    fontSize: 30,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: .8,
+            child: BrutalCard(
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 26),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Transform.rotate(
+                    angle: -.055,
+                    child: const FinStackMark(size: 64),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text('Opening your ledger', style: FinStackType.caption),
-                const SizedBox(height: 16),
-                Container(
-                  width: 190,
-                  decoration: brutal(
-                    color: FinStackColors.surfaceContainer,
-                    shadow: 3,
+                  const SizedBox(height: 16),
+                  const Text(
+                    'FINSTACK',
+                    style: TextStyle(
+                      fontFamily: FinStackType.display,
+                      fontSize: 30,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: .8,
+                    ),
                   ),
-                  padding: const EdgeInsets.all(2),
-                  child: const LinearProgressIndicator(
-                    minHeight: 8,
-                    semanticsLabel: 'Opening your ledger',
+                  const SizedBox(height: 4),
+                  Text('Opening your ledger', style: FinStackType.caption),
+                  const SizedBox(height: 16),
+                  Container(
+                    width: 190,
+                    decoration: brutal(
+                      color: FinStackColors.surfaceContainer,
+                      shadow: 3,
+                    ),
+                    padding: const EdgeInsets.all(2),
+                    child: const LinearProgressIndicator(
+                      minHeight: 8,
+                      semanticsLabel: 'Opening your ledger',
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

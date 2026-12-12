@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/ledger_heading.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/finance_transactions.dart';
@@ -109,9 +110,13 @@ class _IncomePageState extends State<IncomePage> {
                 const WorkspaceIntro(
                   'Income sources',
                   'Regular and variable sources with linked ledger payments.',
+                  icon: Icons.south_west,
+                  color: reportGreen,
                 ),
                 const SizedBox(height: 12),
 
+                WorkspaceTotal(label: 'Planned per month', value: inr(total)),
+                const SizedBox(height: 12),
                 if (items.isEmpty)
                   const BrutalEmpty(
                     icon: Icons.account_balance_wallet_outlined,
@@ -148,7 +153,6 @@ class _IncomePageState extends State<IncomePage> {
                       ),
                     ),
                 const SizedBox(height: 4),
-                WorkspaceTotal(label: 'Planned per month', value: inr(total)),
               ],
             ),
     );

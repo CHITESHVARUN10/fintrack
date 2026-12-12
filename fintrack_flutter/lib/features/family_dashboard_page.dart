@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import '../core/api_client.dart';
 import '../core/format.dart';
+import '../core/ledger_categories.dart';
+import '../widgets/ledger_heading.dart';
+import 'family_report_filters.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
@@ -26,17 +29,18 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
   Map? data;
   bool loading = true;
   String? error;
-  DateTime? from = DateTime(DateTime.now().year, DateTime.now().month, 1);
-  DateTime? to = DateTime.now();
-  List members = [];
-  List<String> selMembers = [];
-  List<String> selModes = [];
-  static const modes = ['UPI', 'BANK', 'CASH', 'CARD', 'OTHER'];
+  var filters = FamilyReportFilters.current();
+  final categories = {...ledgerCategories};
+  final members = <String, String>{};
+  int request = 0;
 
   @override
   void initState() {
     super.initState();
     fetchMembers();
+    loadLedgerCategories().then((saved) {
+      if (mounted) setState(() => categories.addAll(saved));
+    });
     load();
   }
 
@@ -47,78 +51,63 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
       if (fid == null) return;
       final res = await ApiClient.dio.get('/families/$fid/members');
       if (!mounted) return;
-      setState(() => members = (res.data['members'] as List?) ?? []);
+      setState(() {
+        for (final m in (res.data['members'] as List? ?? []).whereType<Map>()) {
+          final id = m['id'] ?? m['_id'];
+          if (id != null) {
+            members['$id'] = '${m['name'] ?? m['email'] ?? 'Member'}';
+          }
+        }
+      });
     } catch (_) {}
   }
 
-  String _mid(Map m) => '${m['id'] ?? m['_id'] ?? ''}';
-
   Future<void> load() async {
+    final version = ++request;
     setState(() {
       loading = true;
       error = null;
     });
     try {
-      final qp = <String, dynamic>{};
-      if (from != null) qp['from'] = from!.toIso8601String().substring(0, 10);
-      if (to != null) qp['to'] = to!.toIso8601String().substring(0, 10);
-      if (selMembers.isNotEmpty) qp['members'] = selMembers.join(',');
-      if (selModes.isNotEmpty) qp['modes'] = selModes.join(',');
       final res = await ApiClient.dio.get(
         '/analytics/family',
-        queryParameters: qp,
+        queryParameters: filters.query,
       );
-      if (!mounted) return;
-      setState(() => data = res.data);
+      if (!mounted || request != version) return;
+      setState(() {
+        data = res.data;
+        for (final row
+            in (data?['byCategory'] as List? ?? []).whereType<Map>()) {
+          if (row['category'] is String && row['category'] != '') {
+            categories.add(row['category']);
+          }
+        }
+        loading = false;
+      });
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => error =
-              'Could not load family analytics. Check your connection and retry.',
-        );
-      }
-    } finally {
-      if (mounted) setState(() => loading = false);
+      if (!mounted || request != version) return;
+      setState(() {
+        loading = false;
+        error =
+            'Could not load family analytics. Check your connection and retry.';
+      });
     }
   }
 
-  Future<void> clearFilters() async {
-    setState(() {
-      selMembers = [];
-      selModes = [];
-    });
-    await load();
-  }
-
-  Widget _dateField(String label, DateTime? value, bool isFrom) {
-    return OutlinedButton(
-      onPressed: () async {
-        final d = await showDatePicker(
-          context: context,
-          firstDate: DateTime(2020),
-          lastDate: DateTime(2030),
-          initialDate: value ?? DateTime.now(),
-        );
-        if (d != null) {
-          setState(() {
-            if (isFrom) {
-              from = d;
-            } else {
-              to = d;
-            }
-          });
-        }
-      },
-      style: OutlinedButton.styleFrom(
-        backgroundColor: FinStackColors.surfaceContainer,
-        minimumSize: const Size(44, 44),
-      ),
-      child: Text(
-        value == null ? label : dateLabel(value),
-        overflow: TextOverflow.ellipsis,
-        style: FinStackType.caption,
+  Future<void> _openFilters() async {
+    final selected = await showModalBottomSheet<FamilyReportFilters>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FamilyReportFilterSheet(
+        applied: filters,
+        members: members,
+        categories: categories.toList()..sort(),
       ),
     );
+    if (!mounted || selected == null) return;
+    filters = selected;
+    await load();
   }
 
   @override
@@ -129,7 +118,10 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
     final byMember = (data?['byMember'] as List?) ?? [];
     final topVendors = (data?['topVendors'] as List?) ?? [];
     final heatmap = (data?['heatmap'] as List?) ?? [];
-    final highestDay = data?['highestDay'];
+    final peak = data?['highestDay'];
+    final highestDay = peak is Map && (peak['spendPaise'] as num? ?? 0) > 0
+        ? peak
+        : null;
     double daySpend(Map item) => double.tryParse('${item['spendPaise']}') ?? 0;
     final maxSpend = heatmap
         .whereType<Map>()
@@ -139,90 +131,36 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 19, 26),
       children: [
-        Padding(
-          padding: EdgeInsets.only(bottom: 10),
-          child: Text(
-            'Only months your family has shared are included. Manage yours in Profile → Privacy & sharing.',
-            style: TextStyle(
-              fontSize: 11,
-              height: 1.4,
-              color: FinStackColors.onSurfaceVariant,
+        LedgerHeading(
+          title: 'Household spending',
+          color: reportGreen,
+          icon: Icons.home_work_outlined,
+          period:
+              '${dateLabel(filters.range.start)} – ${dateLabel(filters.range.end)}',
+          footer: Container(
+            decoration: BoxDecoration(
+              border: Border(top: BorderSide(color: FinStackColors.border)),
+            ),
+            child: ListTile(
+              leading: const Icon(Icons.tune),
+              title: const Text('Report filters'),
+              subtitle: Text(
+                [
+                  if (filters.category.isNotEmpty) filters.category,
+                  ...filters.members.map((id) => members[id] ?? 'Member'),
+                  ...filters.modes,
+                  if (filters.category.isEmpty &&
+                      filters.members.isEmpty &&
+                      filters.modes.isEmpty)
+                    'All members, categories and payment modes',
+                ].join(' · '),
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: _openFilters,
             ),
           ),
         ),
-        BrutalCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(child: _dateField('From', from, true)),
-                  Expanded(child: _dateField('To', to, false)),
-                ],
-              ),
-              const SizedBox(height: 9),
-              BrutalButton(
-                label: 'Apply',
-                block: true,
-                onPressed: loading ? null : load,
-              ),
-              const SizedBox(height: 12),
-              Text('MEMBERS', style: FinStackType.caption),
-              const SizedBox(height: 4),
-              if (members.isEmpty)
-                const Text(
-                  'No family members found.',
-                  style: TextStyle(fontSize: 11),
-                )
-              else
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: members.map((m) {
-                    final id = _mid(Map<String, dynamic>.from(m as Map));
-                    final name = '${m['name'] ?? m['email'] ?? '?'}';
-                    final active = selMembers.contains(id);
-                    return FilterChip(
-                      label: Text(name, style: FinStackType.caption),
-                      selected: active,
-                      onSelected: (selected) => setState(() {
-                        selected ? selMembers.add(id) : selMembers.remove(id);
-                      }),
-                    );
-                  }).toList(),
-                ),
-              const SizedBox(height: 8),
-              Text('MODE', style: FinStackType.caption),
-              const SizedBox(height: 4),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: modes.map((m) {
-                  final active = selModes.contains(m);
-                  return FilterChip(
-                    label: Text(m, style: FinStackType.caption),
-                    selected: active,
-                    onSelected: (selected) => setState(() {
-                      selected ? selModes.add(m) : selModes.remove(m);
-                    }),
-                  );
-                }).toList(),
-              ),
-              if (selMembers.isNotEmpty || selModes.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: BrutalButton(
-                    label: 'Clear filters',
-                    onPressed: clearFilters,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
         if (loading)
           BrutalCard(
             child: Row(
@@ -270,51 +208,41 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
             message: 'No data yet. Join a family and add transactions.',
           )
         else ...[
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final cell = (constraints.maxWidth - 8) / 2;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  SizedBox(
-                    width: cell,
-                    child: _Kpi(
-                      label: 'Actual Spend',
-                      value: inr(
-                        ((s?['actualExpenditurePaise'] ?? 0) as num) / 100,
+          BrutalCard(
+            padding: EdgeInsets.zero,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 650 ? 4 : 2;
+                return Wrap(
+                  children: [
+                    for (final (label, value) in [
+                      (
+                        'Actual spend',
+                        inrPaise((s?['actualExpenditurePaise'] ?? 0) as num),
                       ),
-                      color: FinStackColors.brandYellow,
-                    ),
-                  ),
-                  SizedBox(
-                    width: cell,
-                    child: _Kpi(
-                      label: 'Avg / day',
-                      value: inr((data?['avgDaily'] ?? 0) as num),
-                      color: FinStackColors.tertiary,
-                    ),
-                  ),
-                  SizedBox(
-                    width: cell,
-                    child: _Kpi(
-                      label: 'Total',
-                      value: '${data?['totalCount'] ?? 0} txns',
-                    ),
-                  ),
-                  if (highestDay != null)
-                    SizedBox(
-                      width: cell,
-                      child: _Kpi(
-                        label: 'Highest',
-                        value: '${highestDay['date']}',
+                      ('Daily average', inr((data?['avgDaily'] ?? 0) as num)),
+                      ('Transactions', '${data?['totalCount'] ?? 0}'),
+                      (
+                        'Highest spend day',
+                        highestDay?['date']?.toString() ?? '—',
                       ),
-                    ),
-                ],
-              );
-            },
+                    ])
+                      SizedBox(
+                        width: constraints.maxWidth / columns,
+                        child: _Kpi(label: label, value: value),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
           const SizedBox(height: 12),
+          if ((data?['monthlyArea'] as List?)?.isNotEmpty == true) ...[
+            _CashFlow(
+              months: (data!['monthlyArea'] as List).whereType<Map>().toList(),
+            ),
+            const SizedBox(height: 12),
+          ],
           BrutalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -548,15 +476,20 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          m['name'].toString(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 12,
+                        Expanded(
+                          child: Text(
+                            m['name'].toString(),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 12,
+                            ),
                           ),
                         ),
                         Text(
-                          '₹${m['spend']}',
+                          inrPaise(
+                            (m['spendPaise'] as num?) ??
+                                ((m['spend'] as num?) ?? 0) * 100,
+                          ),
                           style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ],
@@ -641,9 +574,7 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
                         : ratio > 0.33
                         ? const Color(0xFF6B6A5E)
                         : FinStackColors.surfaceContainer;
-                    final fg = ratio > 0.33
-                        ? Colors.white
-                        : FinStackColors.onSurface;
+                    final fg = FinStackColors.inkOn(bg);
                     final isMax =
                         highestDay != null && h['date'] == highestDay['date'];
                     return Container(
@@ -674,6 +605,11 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
             ),
           ),
         ],
+        const SizedBox(height: 16),
+        Text(
+          'Other members’ spending appears for months they share. Manage your months in Profile → Privacy & sharing.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
       ],
     );
   }
@@ -682,39 +618,87 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
 class _Kpi extends StatelessWidget {
   final String label;
   final String value;
-  final Color? color;
-  const _Kpi({
-    required this.label,
-    required this.value,
-    this.color,
-  });
+  const _Kpi({required this.label, required this.value});
   @override
   Widget build(BuildContext context) {
-    final cardColor = color ?? FinStackColors.surface;
-    final ink = FinStackColors.inkOn(cardColor);
+    final fill = label == 'Actual spend'
+        ? Color.alphaBlend(
+            receiptPaper.withValues(alpha: .28),
+            FinStackColors.surface,
+          )
+        : FinStackColors.surface;
+    final ink = FinStackColors.inkOn(fill);
     return Container(
-      decoration: brutal(color: cardColor, border: 2, shadow: 3),
-      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: fill,
+        border: Border.all(color: FinStackColors.outlineVariant, width: .5),
+      ),
+      padding: const EdgeInsets.all(12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
-            style: TextStyle(
-              fontFamily: FinStackType.mono,
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: ink,
-            ),
+            label,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(value, style: FinStackType.amount.copyWith(color: ink)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CashFlow extends StatelessWidget {
+  const _CashFlow({required this.months});
+  final List<Map> months;
+
+  @override
+  Widget build(BuildContext context) {
+    final income = months.fold<num>(
+      0,
+      (sum, m) => sum + ((m['incomePaise'] as num?) ?? 0),
+    );
+    final expense = months.fold<num>(
+      0,
+      (sum, m) => sum + ((m['expensePaise'] as num?) ?? 0),
+    );
+    final largest = income > expense ? income : expense;
+    return BrutalCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
           Text(
-            value,
-            style: FinStackType.amount.copyWith(
-              fontSize: label == 'Highest' ? 15 : 19,
-              color: ink,
-            ),
+            'Income and expenses',
+            style: Theme.of(context).textTheme.titleLarge,
           ),
+          for (final (label, value, color) in [
+            ('Income', income, reportGreen),
+            ('Expenses', expense, ledgerLavender),
+          ]) ...[
+            const SizedBox(height: 10),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 8,
+              children: [
+                Text(label),
+                Text(
+                  inrPaise(value),
+                  style: FinStackType.amount.copyWith(fontSize: 15),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            LinearProgressIndicator(
+              value: largest > 0 ? (value / largest).clamp(0.0, 1.0) : 0,
+              color: color,
+              backgroundColor: FinStackColors.surfaceVariant,
+              minHeight: 8,
+            ),
+          ],
         ],
       ),
     );
