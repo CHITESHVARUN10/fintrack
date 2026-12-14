@@ -1,9 +1,12 @@
+import { FinanceCover } from '../components/ledger/FinanceCover'
+import './records.css'
+import { initials, formatCurrency } from '../lib/format'
 import { useConfirmation } from '../hooks/useConfirmation'
 import { toApiError } from '../lib/apiError'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { apiClient } from '../services/apiClient'
-import { LedgerEmpty, LedgerLoading, LedgerNotice, LedgerOverlay, LedgerPage } from '../components/ledger/LedgerShell'
+import { LedgerEmpty, LedgerLoading, LedgerNotice, LedgerOverlay } from '../components/ledger/LedgerShell'
 
 type Vendor = {
   _id: string
@@ -30,7 +33,7 @@ const MODES = ['UPI','BANK','CASH','CARD','OTHER'] as const
 function productLine(v: Vendor) {
   if (!(v.products || []).length) return 'No products mapped yet'
   return (v.products || [])
-    .map((p) => `${p.name}${p.typicalAmountPaise ? ` ₹${(p.typicalAmountPaise / 100).toFixed(0)}` : ''} ×${p.hits}`)
+    .map((p) => `${p.name}${p.typicalAmountPaise ? ` ${formatCurrency(p.typicalAmountPaise / 100)}` : ''} ×${p.hits}`)
     .join(' · ')
 }
 
@@ -57,6 +60,7 @@ export function Vendors(){
   const [backfilling, setBackfilling] = useState(false)
 
   // create modal
+  const [createError, setCreateError] = useState('')
   const [showCreate, setShowCreate] = useState(false)
   const [cLabel, setCLabel] = useState('')
   const [cUpi, setCUpi] = useState('')
@@ -70,30 +74,36 @@ export function Vendors(){
   const [mergeSource, setMergeSource] = useState<string|null>(null)
   const [mergeTarget, setMergeTarget] = useState('')
 
-  const load = useCallback((search = q, category = catFilter) => Promise.resolve().then(async () => {
+  const latest = useRef(0)
+  const [loadError, setLoadError] = useState('')
+  const load = useCallback(() => Promise.resolve().then(async () => {
+    const request = ++latest.current
     setLoading(true)
+    setLoadError('')
     try {
       const params: Record<string, string> = {}
-      if (search.trim()) params.q = search.trim()
-      if (category) params.category = category
+      if (q.trim()) params.q = q.trim()
+      if (catFilter) params.category = catFilter
       const response = await apiClient.get<{ items: Vendor[] }>('/recipients', { params })
-      setItems(response.data.items || [])
+      if (request === latest.current) setItems(response.data.items || [])
     } catch (error: unknown) {
-      setNotice(toApiError(error).response?.data?.error || 'Could not load vendors')
-    } finally { setLoading(false) }
+      if (request === latest.current) setLoadError(toApiError(error).response?.data?.error || 'Could not load vendors')
+    } finally { if (request === latest.current) setLoading(false) }
   }), [q, catFilter])
   async function backfill(){
     setBackfilling(true)
     try{
       const r = await apiClient.post('/recipients/backfill')
       setNotice(`Backfilled ${r.data.touched} vendors from ${r.data.scanned} transactions`)
-      load('','')
+      load()
+    } catch {
+      setNotice('Could not import vendors from transactions. Try again.')
     } finally { setBackfilling(false) }
   }
   const urlQuery = searchParams.get('q') || ''
   const [previousUrlQuery, setPreviousUrlQuery] = useState(urlQuery)
   if (previousUrlQuery !== urlQuery) { setPreviousUrlQuery(urlQuery); setQ(urlQuery) }
-  useEffect(() => { load(q, catFilter) }, [load, q, catFilter])
+  useEffect(() => { load() }, [load])
   useEffect(()=>{
     apiClient.get('/recipients/categories').then((r)=>{
       if(r.data?.categories?.length) setCats(r.data.categories)
@@ -166,13 +176,16 @@ export function Vendors(){
       load()
       setNotice('Vendor archived')
       setTimeout(()=> setNotice(null),2000)
+    } catch {
+      setNotice('Could not archive this vendor. Try again.')
     } finally { setBusy(false) }
   }
 
   async function createVendor(){
-    if(!cLabel.trim()){ setNotice('Label required'); setTimeout(()=>setNotice(null),2000); return }
-    if(!cCats.length){ setNotice('Pick at least one category'); setTimeout(()=>setNotice(null),2000); return }
-    if(!cUpi.trim() && !cMode){ setNotice('UPI ID or payment mode required'); setTimeout(()=>setNotice(null),2000); return }
+    if (!cLabel.trim()) return setCreateError('Enter a vendor name.')
+    if (!cCats.length) return setCreateError('Choose at least one category.')
+    if (!cUpi.trim() && !cMode) return setCreateError('Enter a UPI ID or choose a payment method.')
+    setCreateError('')
     setBusy(true)
     try{
       const products = cProducts.filter(p=> p.name).map(p=> ({
@@ -193,8 +206,7 @@ export function Vendors(){
       setNotice('Vendor created')
       setTimeout(()=> setNotice(null),2000)
     } catch (caught: unknown) { const e = toApiError(caught);
-      setNotice(e?.response?.data?.error||'Create failed')
-      setTimeout(()=> setNotice(null),2500)
+      setCreateError(e?.response?.data?.error || 'Could not create vendor.')
     } finally { setBusy(false) }
   }
 
@@ -203,6 +215,8 @@ export function Vendors(){
     try{
       const r = await apiClient.post(`/recipients/${id}/apply`, { overwrite: false })
       setNotice(r.data.updated ? `Updated ${r.data.updated} ${r.data.updated === 1 ? 'transaction' : 'transactions'}.` : 'No transactions matched.')
+    } catch {
+      setNotice('Could not apply vendor categories. Try again.')
     } finally { setBusy(false) }
   }
 
@@ -223,18 +237,27 @@ export function Vendors(){
   }
 
   return (
-    <LedgerPage
-      title="Vendors"
-      subtitle="Teach FinStack what each vendor offers — dairy guy, Amazon Pay, fruit stall. Future payments inherit the default category. Add standalone vendors with UPI/mode."
-    >
+    <div className="led-page finance-view records">
+      <FinanceCover page="vendors" title="Vendors" detail="Save a vendor’s products and categories for future payments.">
+        <div className="finance-rail">
+          <span role="status">{loading ? 'Searching…' : loadError ? 'Vendors unavailable' :
+            `${items.length} ${q || catFilter ? 'matching ' : ''}${items.length === 1 ? 'vendor' : 'vendors'} · ${items.filter(v => v.upiId).length} with UPI · ${items.reduce((n, v) => n + (v.products?.length ?? 0), 0)} products`}</span>
+          <div className="led-row">
+            <button onClick={backfill} disabled={backfilling} className="finance-btn secondary">
+              {backfilling ? 'Importing…' : 'Backfill from ledger'}
+            </button>
+            <button onClick={()=> { setCreateError(''); setShowCreate(true) }} className="finance-btn">+ New Vendor</button>
+          </div>
+        </div>
+      </FinanceCover>
       {notice && (
         <LedgerNotice tone="yellow">
-          <span className="led-notice-mark">✓</span>
+
           <span>{notice}</span>
         </LedgerNotice>
       )}
 
-      <div className="led-filter-row">
+      <div className="led-filter-row vendor-query">
         <input
           value={q}
           onChange={e=> setQ(e.target.value)}
@@ -245,7 +268,7 @@ export function Vendors(){
         />
         <select
           value={catFilter}
-          onChange={e=>{ setCatFilter(e.target.value); load(q, e.target.value)}}
+          onChange={e=> setCatFilter(e.target.value)}
           className="led-select led-w-185"
           aria-label="Filter by category"
         >
@@ -253,10 +276,7 @@ export function Vendors(){
           {cats.map(c=> <option key={c} value={c}>{c}</option>)}
         </select>
         <button onClick={()=> load()} className="led-btn led-btn-sm">Search</button>
-        <button onClick={backfill} disabled={backfilling} className="led-btn led-btn-white led-btn-sm">
-          {backfilling? 'Backfilling…':'Backfill'}
-        </button>
-        <button onClick={()=> setShowCreate(true)} className="led-btn led-btn-dark led-btn-sm">+ New Vendor</button>
+        {(q || catFilter) && <button className="led-btn led-btn-white led-btn-sm" onClick={() => { setQ(''); setCatFilter('') }}>Clear</button>}
       </div>
 
       {mergeSource && (
@@ -267,7 +287,7 @@ export function Vendors(){
               value={mergeTarget}
               onChange={e=> setMergeTarget(e.target.value)}
               className="led-select led-grow"
-              aria-label="Merge target vendor"
+              id="merge-target" aria-label="Merge target vendor"
             >
               <option value="">Select target vendor</option>
               {items.filter(x=> x._id!==mergeSource).map(v=> <option key={v._id} value={v._id}>{v.label} ({v.vendorKey})</option>)}
@@ -279,12 +299,16 @@ export function Vendors(){
         </div>
       )}
 
-      {loading ? <LedgerLoading rows={4} /> : items.length===0 ? (
+      {loading ? <LedgerLoading rows={4} /> : loadError ? (
+        <LedgerNotice tone="error">{loadError} <button className="led-btn led-btn-sm" onClick={load}>Retry</button></LedgerNotice>
+      ) : items.length===0 && (q || catFilter) ? (
+        <LedgerEmpty title="No matching vendors">Try a different name or clear the filters.</LedgerEmpty>
+      ) : items.length===0 ? (
         <LedgerEmpty title="No vendors yet">
           Create one via + New Vendor or save from a transaction’s detail drawer.
         </LedgerEmpty>
       ) : (
-        <div className="led-stack">
+        <div className="record-grid vendor-list">
           {items.map(v=> {
             const isEditing = editId===v._id
             const offers = (v.offerings && v.offerings.length)
@@ -298,17 +322,20 @@ export function Vendors(){
               >
                 <div className="led-vendor-top">
                   <div className="led-vendor-meta">
-                    <span className="led-vendor-name">{v.label}</span>
+                    <div className="record-name">
+                      <span className="record-initials" aria-hidden="true">{initials(v.label)}</span>
+                      <span className="led-vendor-name">{v.label}</span>
+                      <span className="led-tag led-tag-yellow">{v.primaryCategory || v.category || 'Other'}</span>
+                    </div>
                     <span className="led-tag led-tag-warm">{v.vendorKey}</span>
                     {v.contact?.preferredMode && <span className="led-tag">{v.contact.preferredMode}</span>}
                     {v.upiId && <span className="led-tag led-tag-cased">{v.upiId}</span>}
-                    <span className="led-hits">hits {v.hits}</span>
-                    {v.lastSeen && <span className="led-hits">{new Date(v.lastSeen).toLocaleDateString('en-IN')}</span>}
+                    <span className="led-hits">{v.hits} {v.hits === 1 ? 'match' : 'matches'}</span>
+                    {v.lastSeen && <span className="led-hits">Last seen {new Date(v.lastSeen).toLocaleDateString('en-IN')}</span>}
                     {v.status==='ARCHIVED' && <span className="led-tag led-tag-inverse">Archived</span>}
                   </div>
                   {!isEditing && (
                     <div className="led-vendor-right">
-                      <span className="led-tag led-tag-yellow">{(v.primaryCategory || v.category || 'Other')}</span>
                       {offers.length>0 && (
                         <span className="led-hits">{offers.map(o=> `${o.category}×${o.hits}`).join(' · ')}</span>
                       )}
@@ -318,7 +345,7 @@ export function Vendors(){
 
                 {!isEditing && (
                   <>
-                    <div className="led-vendor-sells">Sells: <strong>{productLine(v)}</strong></div>
+                    <div className="led-vendor-sells"><strong>{productLine(v)}</strong></div>
                     {v.description && <div className="led-tiny">{v.description}</div>}
                     {v.aliases && v.aliases.length>0 && <div className="led-tiny">aka: {v.aliases.join(', ')}</div>}
                     {(v.contact?.phone || v.contact?.address) && (
@@ -334,7 +361,7 @@ export function Vendors(){
                     <div className="led-vendor-actions-left">
                       <button onClick={(e)=>{ e.stopPropagation(); startEdit(v)}} className="led-btn led-btn-white led-btn-sm">Edit</button>
                       <button onClick={(e)=>{ e.stopPropagation(); apply(v._id)}} disabled={busy} className="led-btn led-btn-white led-btn-sm">Apply to Other</button>
-                      <button onClick={(e)=>{ e.stopPropagation(); setMergeSource(v._id)}} className="led-btn led-btn-white led-btn-sm">Merge</button>
+                      <button onClick={(e)=>{ e.stopPropagation(); setMergeTarget(''); setMergeSource(v._id); requestAnimationFrame(() => document.getElementById('merge-target')?.focus())}} className="led-btn led-btn-white led-btn-sm">Merge</button>
                       <button onClick={(e)=>{ e.stopPropagation(); archive(v._id)}} disabled={busy} className="led-btn led-btn-white led-btn-sm">Archive</button>
                     </div>
                     <button onClick={(e)=>{ e.stopPropagation(); nav(`/vendors/${v._id}`)}} className="led-btn led-btn-sm led-ml-auto">
@@ -406,7 +433,7 @@ export function Vendors(){
 
       {showCreate && (
         <LedgerOverlay onClose={()=> setShowCreate(false)} label="New vendor">
-          <div className="led-modal">
+          <div className="led-modal vendor-create">
             <div className="led-modal-head">
               <h2 className="led-modal-title">New Vendor</h2>
               <button type="button" onClick={()=> setShowCreate(false)} className="led-close-btn" aria-label="Close">×</button>
@@ -432,6 +459,7 @@ export function Vendors(){
                     <button
                       type="button"
                       key={c}
+                      aria-pressed={cCats.includes(c)}
                       onClick={()=> toggleCreate(c)}
                       className={`led-chip${cCats.includes(c)? ' is-on':''}`}
                     >
@@ -452,7 +480,7 @@ export function Vendors(){
               </div>
 
               <div className="led-card-warm">
-                <span className="led-label">What does this vendor sell? (products — free form, optional)</span>
+                <span className="led-label">Products (optional)</span>
                 <div className="led-filter-row" style={{ marginTop: 10 }}>
                   <input
                     value={cProdName}
@@ -485,17 +513,18 @@ export function Vendors(){
                     {cProducts.map((pr,i)=> (
                       <span key={i} className="led-pill">
                         <span>{pr.name}</span>
-                        {pr.typicalAmountPaise ? <span className="led-tag led-tag-yellow">₹{(pr.typicalAmountPaise/100).toFixed(0)}</span> : null}
+                        {pr.typicalAmountPaise ? <span className="led-tag led-tag-yellow">{formatCurrency(pr.typicalAmountPaise)}</span> : null}
                         <button type="button" onClick={()=> setCProducts(p=> p.filter((_,idx)=> idx!==i))} aria-label={`Remove ${pr.name}`}>×</button>
                       </span>
                     ))}
                   </div>
                 )}
                 <p className="led-tiny" style={{ marginTop: 10 }}>
-                  e.g. 40 → paneer helps future suggestion when amount matches. Leave empty if not needed.
+                  Add a typical price to get suggestions when a payment matches.
                 </p>
               </div>
             </div>
+            {createError && <LedgerNotice tone="error">{createError}</LedgerNotice>}
             <div className="led-modal-foot">
               <button type="button" onClick={()=> setShowCreate(false)} className="led-btn led-btn-white">Cancel</button>
               <button type="button" onClick={createVendor} disabled={busy} className="led-btn">{busy?'Saving…':'Create'}</button>
@@ -503,6 +532,6 @@ export function Vendors(){
           </div>
         </LedgerOverlay>
       )}
-    </LedgerPage>
+    </div>
   )
 }

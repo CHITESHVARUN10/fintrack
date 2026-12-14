@@ -8,7 +8,7 @@ import '../core/home_widget_service.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
-import '../widgets/ledger_heading.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/states.dart';
 import '../widgets/spending_breakdown.dart';
 import 'scan_pay_page.dart';
@@ -315,139 +315,58 @@ class _DashboardPageState extends State<DashboardPage> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(14, 14, 17, 28),
         children: [
-          LedgerHeading(
-            title: 'Monthly overview',
+          FinanceCover(
+            label: 'Net · $month · Updated ${timeStamp(loadedAt)}',
+            value: inrPaise(netPaise),
+            detail: savingsDetail,
+            color: netPaise < 0
+                ? const Color(0xffffa080)
+                : const Color(0xffffdf38),
             icon: Icons.account_balance_wallet_outlined,
-            color: receiptPaper,
-            period: month,
-            note: 'Updated ${timeStamp(loadedAt)}',
-          ),
-          const SizedBox(height: 12),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(
-                child: _Stat(
-                  label: 'Income received this month',
-                  value: inrPaise(receivedIncome * 100),
-                  detail: incomeReceiptCount > 0
-                      ? '$incomeReceiptCount receipts · tap'
-                      : 'Tap to see receipts',
-                  color: reportGreen,
-                  onTap: _showIncomeBreakdown,
-                ),
+              FinanceRow(
+                label: 'INCOME RECEIVED THIS MONTH',
+                amount: inrPaise(receivedIncome * 100),
+                icon: Icons.south_west,
+                detail: incomeReceiptCount > 0
+                    ? '$incomeReceiptCount receipts'
+                    : 'View receipts',
+                onTap: _showIncomeBreakdown,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Stat(
-                  label: 'Spent this month',
-                  value: inrPaise(spentThisMonth * 100),
-                  onTap: widget.onActivity,
+              FinanceRow(
+                label: 'SPENT THIS MONTH',
+                amount: inrPaise(spentThisMonth * 100),
+                icon: Icons.north_east,
+                onTap: widget.onActivity,
+              ),
+              FinanceRow(
+                label: 'PORTFOLIO VALUE',
+                amount: inrPaise(
+                  _asNum(d['investmentPortfolioValue']?['totalCurrentValue']) *
+                      100,
                 ),
+                icon: Icons.show_chart,
+                onTap: widget.onInvestments,
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: _Stat(
-                  label: 'Investments worth',
-                  value: money(
-                    _asNum(d['investmentPortfolioValue']?['totalCurrentValue']),
-                  ),
-                  color: FinStackColors.surface,
-                  onTap: widget.onInvestments,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Stat(
-                  label: 'Net this month',
-                  value: inrPaise(netPaise),
-                  detail: savingsDetail,
-                  color: netPaise < 0
-                      ? FinStackColors.errorContainer
-                      : FinStackColors.surface,
-                ),
-              ),
-            ],
+          const SizedBox(height: 15),
+          BrutalButton(
+            block: true,
+            label: 'Scan & pay',
+            icon: Icons.qr_code_scanner,
+            color: FinStackColors.onSurface,
+            textColor: FinStackColors.surface,
+            onPressed: _openScanner,
           ),
-          const SizedBox(height: 12),
-          BrutalCard(
-            color: FinStackColors.inverseSurface,
-            shadowColor: FinStackColors.brandYellow,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: FinStackColors.brandYellow,
-                        border: Border.all(color: Colors.white, width: 2),
-                      ),
-                      child: Icon(
-                        Icons.qr_code_2,
-                        size: 25,
-                        color: lightPalette.onSurface,
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    const Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  'SCAN & PAY',
-                                  style: TextStyle(
-                                    fontFamily: FinStackType.display,
-                                    color: Colors.white,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          Text(
-                            'Scan a UPI QR. Confirm. FinStack logs the vendor and payment.',
-                            style: TextStyle(
-                              color: Color(0xFFCFC9B2),
-                              fontSize: 11.5,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                BrutalButton(
-                  block: true,
-                  label: 'Open scanner',
-                  shadow: 0,
-                  onPressed: _openScanner,
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
           BrutalCard(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 BrutalSectionTitle(
-                  title: 'Monthly spend breakdown',
-                  subtitle: 'From your transactions this month (individual)',
+                  title: 'Top spending categories',
+                  subtitle: 'Your transactions this month',
                   trailing: BrutalTag(
                     label: 'Top 5',
                     color: FinStackColors.surfaceContainer,
@@ -1151,77 +1070,6 @@ class _IncomeBreakdownSheetState extends State<_IncomeBreakdownSheet> {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat({
-    required this.label,
-    required this.value,
-    this.detail,
-    this.color,
-    this.onTap,
-  });
-
-  final String label;
-  final String value;
-  final String? detail;
-  final Color? color;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cardColor = color ?? FinStackColors.surface;
-    final ink = FinStackColors.inkOn(cardColor);
-    final card = BrutalCard(
-      color: cardColor,
-      shadow: 0,
-      border: 1.5,
-      padding: const EdgeInsets.all(12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 59),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              label.toUpperCase(),
-              style: FinStackType.caption.copyWith(color: ink),
-            ),
-            const SizedBox(height: 7),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: FinStackType.amount.copyWith(color: ink),
-              ),
-            ),
-            if (detail != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                detail!,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: FinStackType.caption.copyWith(
-                  fontSize: 10,
-                  height: 1.25,
-                  color: ink.withValues(alpha: 0.65),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-    if (onTap == null) return card;
-    return Semantics(
-      button: true,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(onTap: onTap, child: card),
       ),
     );
   }

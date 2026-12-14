@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import '@testing-library/jest-dom'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { Investments } from '../Investments'
+import { ImportPage } from '../ImportPage'
+import { Vendors } from '../Vendors'
+import { SubscriptionDetail } from '../SubscriptionDetail'
+import { apiClient } from '../../services/apiClient'
 import { Transactions } from '../Transactions'
 import { Reports } from '../Reports'
 import { Dashboard } from '../Dashboard'
 import { Modal } from '../../components/ui/Modal'
-import { dashboardService, reportService, transactionService } from '../../services/api'
+import { dashboardService, reportService, subscriptionService, transactionService } from '../../services/api'
 import { useAuth } from '../../context/AuthContext'
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: vi.fn() }))
@@ -15,6 +20,62 @@ beforeEach(() => { vi.clearAllMocks() })
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('runtime regressions', () => {
+  it('filters other assets without changing the portfolio value', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: [
+      { _id: 'one', investmentType: 'other', assetName: 'Gold', valuedAmount: 5, investedAmount: 4 },
+      { _id: 'two', investmentType: 'stock', stockName: 'Blue River', valuedAmount: 995, investedAmount: 1000 },
+    ] })
+    render(<Investments />)
+    const other = await screen.findByRole('button', { name: /Other.*0.5%/ })
+    fireEvent.click(other)
+    expect(other).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('₹1,000')).toBeInTheDocument()
+    expect(screen.getByText('Gold')).toBeInTheDocument()
+    expect(screen.queryByText('Blue River')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all' }))
+    expect(screen.getByText('Blue River')).toBeInTheDocument()
+  })
+
+  it('shows history failure separately from a family with no uploads', async () => {
+    vi.mocked(useAuth).mockReturnValue({
+      user: { id: 'self', familyAccountId: 'family' },
+    } as ReturnType<typeof useAuth>)
+    vi.spyOn(apiClient, 'get').mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValue({ data: { batches: [] } })
+    render(<MemoryRouter><ImportPage /></MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load history')
+    expect(screen.queryByText('No imports yet')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('No imports yet')).toBeInTheDocument()
+  })
+
+  it('keeps vendor validation in the open dialog', async () => {
+    vi.spyOn(apiClient, 'get').mockResolvedValue({ data: { items: [] } })
+    render(<MemoryRouter><Vendors /></MemoryRouter>)
+    fireEvent.click(await screen.findByRole('button', { name: /new vendor/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Create' }))
+    const dialog = screen.getByRole('dialog')
+    expect(dialog).toContainElement(await screen.findByRole('alert'))
+    expect(dialog).toHaveTextContent('Enter a vendor name.')
+  })
+
+  it('distinguishes missing subscription history from zero payments and retries', async () => {
+    vi.spyOn(subscriptionService, 'get').mockResolvedValue({
+      id: 'plan', name: 'Stream Club', amount: 499.5,
+    } as Awaited<ReturnType<typeof subscriptionService.get>>)
+    vi.spyOn(subscriptionService, 'getTransactions')
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValue({ linked: [], suggestions: [], totalPaidPaise: 0, totalCount: 0 })
+    render(<MemoryRouter initialEntries={['/subscriptions/plan']}>
+      <Routes><Route path="/subscriptions/:id" element={<SubscriptionDetail />} /></Routes>
+    </MemoryRouter>)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Payment history is unavailable')
+    expect(screen.queryByText('₹0')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(await screen.findByText('₹0')).toBeInTheDocument()
+    expect(screen.getByText('₹499.50/mo')).toBeInTheDocument()
+  })
+
   it('shows a dashboard request error instead of loading forever', async () => {
     vi.mocked(useAuth).mockReturnValue({ user: { id: 'self' }, activeMemberId: 'self', isAdmin: false } as ReturnType<typeof useAuth>)
     vi.spyOn(dashboardService, 'getSummary').mockRejectedValue(new Error('Unavailable'))

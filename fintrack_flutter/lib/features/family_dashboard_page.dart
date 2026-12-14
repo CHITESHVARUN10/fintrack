@@ -4,6 +4,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../core/ledger_categories.dart';
 import '../widgets/ledger_heading.dart';
+import '../widgets/finance_cover.dart';
 import 'family_report_filters.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
@@ -131,17 +132,17 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 19, 26),
       children: [
-        LedgerHeading(
-          title: 'Household spending',
+        FinanceCover(
+          label: 'Household spending',
+          value: loading || error != null || data == null
+              ? '—'
+              : inrPaise((s?['actualExpenditurePaise'] ?? 0) as num),
           color: reportGreen,
-          icon: Icons.home_work_outlined,
-          period:
+          icon: Icons.home_outlined,
+          detail:
               '${dateLabel(filters.range.start)} – ${dateLabel(filters.range.end)}',
-          footer: Container(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: FinStackColors.border)),
-            ),
-            child: ListTile(
+          children: [
+            ListTile(
               leading: const Icon(Icons.tune),
               title: const Text('Report filters'),
               subtitle: Text(
@@ -158,7 +159,29 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
               trailing: const Icon(Icons.chevron_right),
               onTap: _openFilters,
             ),
-          ),
+            if (!loading && data != null && error == null) ...[
+              FinanceRow(
+                label: 'Daily average',
+                amount: inrPaise(((data?['avgDaily'] ?? 0) as num) * 100),
+                detail: '${data?['totalCount'] ?? 0} transactions',
+                icon: Icons.calendar_today_outlined,
+              ),
+              FinanceRow(
+                label: 'Highest spend day',
+                detail: highestDay?['date']?.toString(),
+                amount: highestDay == null
+                    ? '—'
+                    : inrPaise(highestDay['spendPaise'] as num),
+                icon: Icons.trending_up,
+              ),
+              FinanceRow(
+                label: 'Transfers',
+                detail: 'Excluded from spending',
+                amount: inrPaise((s?['internalTransfersPaise'] ?? 0) as num),
+                icon: Icons.swap_horiz,
+              ),
+            ],
+          ],
         ),
         const SizedBox(height: 16),
         if (loading)
@@ -208,35 +231,6 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
             message: 'No data yet. Join a family and add transactions.',
           )
         else ...[
-          BrutalCard(
-            padding: EdgeInsets.zero,
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final columns = constraints.maxWidth >= 650 ? 4 : 2;
-                return Wrap(
-                  children: [
-                    for (final (label, value) in [
-                      (
-                        'Actual spend',
-                        inrPaise((s?['actualExpenditurePaise'] ?? 0) as num),
-                      ),
-                      ('Daily average', inr((data?['avgDaily'] ?? 0) as num)),
-                      ('Transactions', '${data?['totalCount'] ?? 0}'),
-                      (
-                        'Highest spend day',
-                        highestDay?['date']?.toString() ?? '—',
-                      ),
-                    ])
-                      SizedBox(
-                        width: constraints.maxWidth / columns,
-                        child: _Kpi(label: label, value: value),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: 12),
           if ((data?['monthlyArea'] as List?)?.isNotEmpty == true) ...[
             _CashFlow(
               months: (data!['monthlyArea'] as List).whereType<Map>().toList(),
@@ -611,43 +605,6 @@ class _FamilyDashboardPageState extends State<FamilyDashboardPage> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ],
-    );
-  }
-}
-
-class _Kpi extends StatelessWidget {
-  final String label;
-  final String value;
-  const _Kpi({required this.label, required this.value});
-  @override
-  Widget build(BuildContext context) {
-    final fill = label == 'Actual spend'
-        ? Color.alphaBlend(
-            receiptPaper.withValues(alpha: .28),
-            FinStackColors.surface,
-          )
-        : FinStackColors.surface;
-    final ink = FinStackColors.inkOn(fill);
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        border: Border.all(color: FinStackColors.outlineVariant, width: .5),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: ink),
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(value, style: FinStackType.amount.copyWith(color: ink)),
-          ),
-        ],
-      ),
     );
   }
 }

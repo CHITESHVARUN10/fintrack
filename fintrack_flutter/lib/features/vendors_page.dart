@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../core/api_client.dart';
+import '../theme/finstack_theme.dart';
 import '../core/vendor_name.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
@@ -23,6 +25,7 @@ class _VendorsPageState extends State<VendorsPage> {
   bool loading = true;
   String? error;
   bool backfilling = false;
+  int requestVersion = 0;
   final searchCtrl = TextEditingController();
 
   @override
@@ -38,6 +41,7 @@ class _VendorsPageState extends State<VendorsPage> {
   }
 
   Future<void> load({String? q}) async {
+    final version = ++requestVersion;
     if (mounted) {
       setState(() {
         loading = true;
@@ -55,11 +59,13 @@ class _VendorsPageState extends State<VendorsPage> {
       final list = d is List
           ? d
           : ((d is Map ? d['items'] : null) as List?) ?? [];
-      if (mounted) setState(() => items = list);
+      if (mounted && version == requestVersion) setState(() => items = list);
     } catch (e) {
-      if (mounted) setState(() => error = 'Could not load vendors.');
+      if (mounted && version == requestVersion) {
+        setState(() => error = 'Could not load vendors.');
+      }
     } finally {
-      if (mounted) setState(() => loading = false);
+      if (mounted && version == requestVersion) setState(() => loading = false);
     }
   }
 
@@ -138,6 +144,21 @@ class _VendorsPageState extends State<VendorsPage> {
     );
   }
 
+  String _products(int count) =>
+      '$count ${count == 1 ? 'product' : 'products'}';
+
+  String get _directorySummary {
+    final vendors = items.whereType<Map>();
+    final withUpi = vendors
+        .where((vendor) => '${vendor['upiId'] ?? ''}'.isNotEmpty)
+        .length;
+    final products = vendors.fold<int>(
+      0,
+      (sum, vendor) => sum + ((vendor['products'] as List?)?.length ?? 0),
+    );
+    return '$withUpi with UPI · ${_products(products)}';
+  }
+
   String _categoryOf(Map v) {
     final off = (v['offerings'] as List?);
     if (off != null && off.isNotEmpty && off.first is Map) {
@@ -160,17 +181,34 @@ class _VendorsPageState extends State<VendorsPage> {
         : ListView(
             padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
             children: [
-              const WorkspaceIntro(
-                'Vendor directory',
-                'Teach FinStack what each vendor offers.',
+              FinanceCover(
+                label: searchCtrl.text.trim().isEmpty
+                    ? 'Vendor directory'
+                    : 'Search results',
+                value:
+                    '${items.length} ${items.length == 1 ? 'vendor' : 'vendors'}',
+                detail: _directorySummary,
                 icon: Icons.storefront_outlined,
-                color: ledgerPeach,
+                color: reportGreen,
               ),
               const SizedBox(height: 12),
               TextField(
                 controller: searchCtrl,
-                decoration: const InputDecoration(
-                  prefixIcon: Icon(Icons.search),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: searchCtrl,
+                    builder: (_, value, _) => value.text.isEmpty
+                        ? const SizedBox.shrink()
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close),
+                            onPressed: () {
+                              searchCtrl.clear();
+                              load();
+                            },
+                          ),
+                  ),
                   labelText: 'Search vendors',
                   hintText: 'Vendor, UPI ID, or alias',
                 ),
@@ -192,6 +230,7 @@ class _VendorsPageState extends State<VendorsPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: BrutalButton(
+                      color: FinStackColors.surface,
                       label: backfilling ? 'Backfilling…' : 'Backfill',
                       onPressed: backfilling ? null : backfill,
                     ),
@@ -222,11 +261,18 @@ class _VendorsPageState extends State<VendorsPage> {
       color: Colors.transparent,
       child: ListTile(
         contentPadding: EdgeInsets.zero,
+        leading: FinanceInitials(name: vendorName(item)),
         title: Text(
           vendorName(item),
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        subtitle: Text(_categoryOf(item)),
+        subtitle: Text(
+          [
+            _categoryOf(item),
+            if ((item['products'] as List?)?.isNotEmpty == true)
+              _products((item['products'] as List).length),
+          ].join(' · '),
+        ),
         trailing: const Icon(Icons.chevron_right),
         onTap: () => _openDetails(item),
       ),

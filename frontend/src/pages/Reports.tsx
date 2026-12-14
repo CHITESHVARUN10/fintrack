@@ -1,15 +1,15 @@
 import { indiaDateKey } from '../lib/format'
 import { useState } from 'react'
-import { PageHeader } from '../components/ui/PageHeader'
+import { FinanceCover } from '../components/ledger/FinanceCover'
 import { Icon } from '../components/ui/Icon'
 import { reportService, type ReportKind, type ReportFormat } from '../services/api'
-import './family-workspace.css'
+import './budget-report.css'
 
 const reportTypes: { icon: string; title: string; desc: string; kind: ReportKind }[] = [
   {
     icon: 'groups',
     title: 'Family Report',
-    desc: 'Unified transaction ledger: member, category, vendor and mode shares, monthly area, budgets.',
+    desc: 'Household spending by member, category, vendor and payment mode.',
     kind: 'family',
   },
   {
@@ -33,7 +33,7 @@ const reportTypes: { icon: string; title: string; desc: string; kind: ReportKind
   {
     icon: 'account_balance',
     title: 'Tax Summary',
-    desc: 'Deductions, liabilities & regime pick.',
+    desc: 'Deductions, liabilities and tax regime comparison.',
     kind: 'tax',
   },
 ]
@@ -86,7 +86,9 @@ async function fetchReport(kind: ReportKind, params: Record<string, string | num
 export function Reports() {
   const [format, setFormat] = useState<'PDF' | 'EXCEL'>('PDF')
   const [selected, setSelected] = useState(0)
-  const [from, setFrom] = useState(() => indiaDateKey(new Date()).slice(0, 8) + '01')
+  const [month, setMonth] = useState(() => indiaDateKey(new Date()).slice(0, 7))
+  const [year, setYear] = useState(() => indiaDateKey(new Date()).slice(0, 4))
+  const [rangeStart, setRangeStart] = useState(() => indiaDateKey(new Date()).slice(0, 8) + '01')
   const [to, setTo] = useState(() => indiaDateKey(new Date()))
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -97,12 +99,13 @@ export function Reports() {
 
   const active = reportTypes[selected]
   const kind = active.kind
+  const usesRange = kind === 'category' || kind === 'family'
+  const from = usesRange ? rangeStart : kind === 'monthly' ? month : year
   // Tax reports are PDF only.
   const effectiveFormat: ReportFormat = kind === 'tax' ? 'pdf' : format === 'PDF' ? 'pdf' : 'excel'
   const formatLocked = kind === 'tax'
 
   const handleGenerate = async () => {
-    const usesRange = kind === 'category' || kind === 'family'
     if (!from || (usesRange && !to)) {
       setError(usesRange ? 'Choose a start date and an end date.' : 'Choose a start date for this report.')
       return
@@ -122,10 +125,7 @@ export function Reports() {
         {
           title: active.title,
           filename,
-          range:
-            kind === 'monthly' || kind === 'annual' || kind === 'tax'
-              ? `FY ${from.slice(0, 4)}`
-              : `${from} → ${to}`,
+          range: usesRange ? `${from} → ${to}` : from,
           format: effectiveFormat,
           generatedAt: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
           kind,
@@ -155,154 +155,53 @@ export function Reports() {
     }
   }
 
-  return (
-    <div className="fw-page">
-      <PageHeader title="Reports" subtitle="Generate and download financial insights." />
-
-      {error && (
-        <div className="fw-status fw-status--error" role="alert">
-          {error}
-        </div>
-      )}
-
-      <div className="fw-reports">
-        <div className="fw-stack" style={{ gap: 18 }}>
-          <div className="fw-card fw-card--warm fw-stack">
-            <span className="fw-label" style={{ paddingBottom: 8, borderBottom: '2px solid var(--border)' }}>
-              DATE RANGE
-            </span>
-            <div className="fw-stack" style={{ gap: 10 }}>
-              <label className="fw-field">
-                <span className="fw-label" style={{ fontSize: 9.5, color: 'var(--text-secondary)' }}>
-                  FROM
-                </span>
-                <input
-                  className="fw-input fw-mono"
-                  type="date"
-                  value={from}
-                  onChange={(e) => setFrom(e.target.value)}
-                />
-              </label>
-              <label className="fw-field">
-                <span className="fw-label" style={{ fontSize: 9.5, color: 'var(--text-secondary)' }}>
-                  TO
-                </span>
-                <input
-                  className="fw-input fw-mono"
-                  type="date"
-                  value={to}
-                  onChange={(e) => setTo(e.target.value)}
-                />
-              </label>
-            </div>
-            <p className="fw-muted" style={{ fontSize: 12 }}>
-              Monthly / Annual / Tax reports use the <strong>FROM</strong> date. Category and Family
-              reports use the full range.
-            </p>
-          </div>
-
-          <div className="fw-card fw-stack">
-            <span className="fw-label" style={{ paddingBottom: 8, borderBottom: '2px solid var(--border)' }}>
-              OUTPUT FORMAT
-            </span>
-            <div className="fw-grid-2" style={{ gap: 10 }}>
-              <button
-                type="button"
-                onClick={() => setFormat('PDF')}
-                disabled={formatLocked}
-                aria-pressed={format === 'PDF' || formatLocked}
-                className={`fw-btn${format === 'PDF' || formatLocked ? '' : ' fw-btn--white'}`}
-              >
-                PDF
-              </button>
-              <button
-                type="button"
-                onClick={() => setFormat('EXCEL')}
-                disabled={formatLocked}
-                aria-pressed={format === 'EXCEL'}
-                className={`fw-btn${format === 'EXCEL' ? '' : ' fw-btn--white'}`}
-              >
-                EXCEL
-              </button>
-            </div>
-            {formatLocked && (
-              <p className="fw-muted" style={{ fontSize: 12 }}>
-                Tax Summary is available as PDF only.
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleGenerate}
-            disabled={loading}
-            className="fw-btn fw-btn--full"
-            style={{ padding: 14 }}
-          >
-            <Icon name={effectiveFormat === 'pdf' ? 'picture_as_pdf' : 'table_chart'} className="text-base" />
-            {loading ? 'Generating…' : 'GENERATE REPORT'}
+  return <div className="finance-view reports-view">
+    <FinanceCover page="reports" title="Reports" detail="Download a snapshot of your finances as a PDF or Excel file." />
+    <div className="report-workspace">
+      <section className="finance-panel report-library" aria-label="Report type">
+        {reportTypes.map((report, index) =>
+          <button key={report.kind} type="button" aria-pressed={index === selected}
+            onClick={() => { setSelected(index); setError(null) }}>
+            <Icon name={report.icon} />
+            <span><strong>{report.title}</strong><small>{report.desc}</small></span>
+            <span className="report-radio" aria-hidden="true" />
           </button>
-        </div>
-
-        <div className="fw-stack">
-          <span className="fw-label" style={{ paddingBottom: 8, borderBottom: '2px solid var(--border)' }}>
-            SELECT REPORT TYPE
-          </span>
-          <div className="fw-grid-2">
-            {reportTypes.map((t, i) => (
-              <button
-                key={t.kind}
-                type="button"
-                onClick={() => setSelected(i)}
-                aria-pressed={selected === i}
-                className={`fw-report-card${selected === i ? ' is-selected' : ''}`}
-              >
-                <Icon name={t.icon} className="text-3xl" filled />
-                <h3>{t.title}</h3>
-                <p>{t.desc}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <section className="fw-stack" style={{ marginTop: 8 }}>
-        <h2 className="fw-h2" style={{ paddingBottom: 10, borderBottom: '2px solid var(--border)' }}>
-          Recent history
-        </h2>
-
-        <div className="fw-card" style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-          <span className="fw-info-dot">i</span>
-          <p className="fw-muted">
-            Reports are generated on demand from your live data and are not stored. Pick a report
-            type and date range above, then hit <strong>GENERATE REPORT</strong> to download a PDF or
-            Excel file.
-          </p>
-        </div>
-
-        {history.map((r) => (
-          <div key={`${r.filename}-${r.generatedAt}`} className="fw-card fw-split" style={{ padding: '14px 18px' }}>
-            <div className="min-w-0">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15 }}>{r.title}</strong>
-                <span className="fw-tag fw-tag--accent">{r.format === 'pdf' ? 'PDF' : 'EXCEL'}</span>
-              </div>
-              <div className="fw-mono" style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 3, overflowWrap: 'anywhere' }}>
-                {r.filename} · {r.range} · Downloaded {r.generatedAt}
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => handleRedownload(r)}
-              className="fw-btn fw-btn--white fw-btn--sm"
-              disabled={loading}
-            >
-              <Icon name="download" className="text-base" />
-              DOWNLOAD AGAIN
-            </button>
-          </div>
-        ))}
+        )}
       </section>
+      <form className="finance-panel report-builder" onSubmit={event => { event.preventDefault(); void handleGenerate() }}>
+        <h2 key={kind}>{active.title}</h2>
+        {usesRange ? <div className="report-range">
+          <label className="finance-field">FROM<input type="date" value={rangeStart} onChange={e => setRangeStart(e.target.value)} /></label>
+          <label className="finance-field">TO<input type="date" value={to} onChange={e => setTo(e.target.value)} /></label>
+        </div> : kind === 'monthly'
+          ? <label className="finance-field">Month<input type="month" value={month} required pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="YYYY-MM" onChange={e => setMonth(e.target.value)} /></label>
+          : <label className="finance-field">Year<input type="number" min="1000" max="9999" required value={year} onChange={e => setYear(e.target.value)} /></label>}
+        <fieldset className="finance-field">
+          <legend>File format</legend>
+          <div className="finance-choice">
+            <button type="button" onClick={() => setFormat('PDF')} aria-pressed={effectiveFormat === 'pdf'}>PDF</button>
+            <button type="button" onClick={() => setFormat('EXCEL')} disabled={formatLocked} aria-pressed={effectiveFormat === 'excel'}>Excel</button>
+          </div>
+          {formatLocked && <p className="finance-muted">Tax summaries are available as PDF only.</p>}
+        </fieldset>
+        <div className="report-filename">
+          <Icon name="description" />
+          <span>{from && (!usesRange || to) ? buildFilename(kind, from, to, effectiveFormat) : 'Choose a reporting period'}</span>
+        </div>
+        <button type="submit" className="finance-btn" disabled={loading}>
+          <Icon name="download" />{loading ? 'Generating…' : 'Generate report'}
+        </button>
+      </form>
     </div>
-  )
+    {error && <div className="finance-panel" role="alert">{error}</div>}
+    <section className="finance-panel report-history">
+      <h2>Recent downloads</h2>
+      <p className="finance-muted">This tab keeps your last five downloads until you reload. Downloading again uses your current data.</p>
+      {history.map((report, index) => <div key={index} className="finance-split">
+        <div><strong>{report.title} · {report.format.toUpperCase()}</strong>
+          <p className="finance-muted">{report.filename} · {report.range} · {report.generatedAt}</p></div>
+        <button type="button" className="finance-btn secondary" onClick={() => handleRedownload(report)} disabled={loading}>Download again</button>
+      </div>)}
+    </section>
+  </div>
 }

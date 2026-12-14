@@ -1,0 +1,17 @@
+.overview .fse-analytics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.overview .fse-panel { padding: clamp(15px, 2cqw, 26px); }
+.overview .fse-panel-head h2, .overview .fse-upcoming-head h2 { font: 800 clamp(21px, 2.4cqw, 28px)/1.1 var(--font-display); letter-spacing: -.04em; text-transform: none; }
+.overview .fse-bar-track { height: 13px; border-radius: 3px; }
+.overview .fse-bars { gap: 5px; }
+.overview .fse-bar-row { white-space: normal; }
+.overview .fse-bar-cat span:last-child { overflow-wrap: anywhere; }
+.overview .fse-spend-val { font: 800 26px/1.2 var(--font-display); }
+.overview .fse-kicker, .overview .fse-text-link { font: 650 13px/1.5 var(--font-body); letter-spacing: 0; text-transform: none; }
+.overview .fse-upcoming { border-radius: 10px; }
+.overview .fse-upcoming.is-accent { background: color-mix(in srgb,var(--bg-card) 75%,#ff936f); color: var(--text-primary); }
+.overview .fse-strip { grid-template-columns: repeat(auto-fit,minmax(min(265px,100%),1fr)); }
+.overview .fse-btn { border-radius: 6px; }
+@container finance (max-width: 760px) {
+  .overview .fse-analytics { grid-template-columns: 1fr; }
+  .overview .fse-legend { max-height: 300px; }
+}

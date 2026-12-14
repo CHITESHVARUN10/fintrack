@@ -7,6 +7,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/finance_transactions.dart';
 import '../widgets/states.dart';
@@ -586,14 +587,12 @@ class _InvestmentDetailPageState extends State<InvestmentDetailPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
                 children: [
-                  _headerCard(detail),
+                  _valueCard(detail),
                   const SizedBox(height: 12),
                   if (notice != null) ...[
                     _noticeCard(notice),
                     const SizedBox(height: 12),
                   ],
-                  _valueCard(detail),
-                  const SizedBox(height: 12),
                   if (_type == 'stock' && _original != null) ...[
                     _positionCard(),
                     const SizedBox(height: 12),
@@ -635,25 +634,6 @@ class _InvestmentDetailPageState extends State<InvestmentDetailPage> {
     );
   }
 
-  Widget _headerCard(Map<String, dynamic> detail) => LedgerHeading(
-    title: _nameOf(detail),
-    icon: Icons.show_chart,
-    color: reportGreen,
-    period: _typeLabels[_type] ?? 'Investment',
-    note: '${detail['ticker'] ?? ''}'.trim().isEmpty
-        ? null
-        : '${detail['ticker']}',
-    footer: widget.onEdit == null && widget.onDelete == null
-        ? null
-        : Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: WorkspaceItemActions(onEdit: _edit, onRemove: _remove),
-            ),
-          ),
-  );
-
   Widget _noticeCard(String text) => BrutalCard(
     color: FinStackColors.surfaceContainer,
     border: 2,
@@ -685,105 +665,65 @@ class _InvestmentDetailPageState extends State<InvestmentDetailPage> {
     final percent = gain != null && invested != null && invested != 0
         ? gain / invested * 100
         : null;
-    final gainColor = gain != null && gain < 0
-        ? FinStackColors.accentPink
-        : FinStackColors.accentGreen;
     final label = switch (_type) {
       'fd' => 'Maturity value',
       'stock' || 'mf_sip' => 'Current value',
       _ => 'Current / estimated value',
     };
     final basis = _valuationBasis(detail);
-    return BrutalCard(
-      color: FinStackColors.inverseSurface,
-      shadowColor: FinStackColors.brandYellow,
-      padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            label.toUpperCase(),
-            style: FinStackType.caption.copyWith(color: Colors.white70),
-          ),
-          const SizedBox(height: 3),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              current == null ? '—' : inr(current),
-              style: FinStackType.amount.copyWith(
-                fontSize: 28,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          if (basis != null) ...[
-            const SizedBox(height: 3),
-            Text(
-              basis,
-              style: FinStackType.caption.copyWith(color: Colors.white70),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Row(
+    return FinanceCover(
+      color: ledgerBlue,
+      icon: Icons.show_chart,
+      label: _nameOf(detail),
+      value: current == null ? '—' : inrPaise(current * 100),
+      detail: [label, ?basis].join(' · '),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
             children: [
               Expanded(
-                child: _darkMetric(
-                  'Invested',
-                  invested == null ? '—' : inr(invested),
+                child: Text(
+                  [
+                    _typeLabels[_type] ?? 'Investment',
+                    if ('${detail['ticker'] ?? ''}'.trim().isNotEmpty)
+                      '${detail['ticker']}',
+                  ].join(' · '),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
-              Expanded(
-                child: _darkMetric(
-                  'Gain / loss',
-                  gain == null ? '—' : '${gain > 0 ? '+' : ''}${inr(gain)}',
-                  color: gainColor,
-                ),
-              ),
-              if (percent != null)
-                Expanded(
-                  child: _darkMetric(
-                    'Return',
-                    '${percent > 0 ? '+' : ''}${percent.toStringAsFixed(1)}%',
-                    color: gainColor,
-                  ),
-                ),
+              if (widget.onEdit != null || widget.onDelete != null)
+                WorkspaceItemActions(onEdit: _edit, onRemove: _remove),
             ],
           ),
-          if (realised > 0) ...[
-            const SizedBox(height: 8),
-            Text(
-              'Includes ${inr(realised)} from recorded sales.',
-              style: FinStackType.caption.copyWith(color: Colors.white70),
+        ),
+        FinanceRow(
+          label: 'Invested',
+          icon: Icons.savings_outlined,
+          amount: invested == null ? '—' : inrPaise(invested * 100),
+        ),
+        FinanceRow(
+          label: 'Gain / loss',
+          icon: gain != null && gain < 0
+              ? Icons.trending_down
+              : Icons.trending_up,
+          amount: gain == null
+              ? '—'
+              : '${gain > 0 ? '+' : ''}${inrPaise(gain * 100)}',
+          detail: percent == null
+              ? null
+              : 'Return ${percent > 0 ? '+' : ''}${percent.toStringAsFixed(1)}%',
+        ),
+        if (realised > 0)
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+              'Includes ${inrPaise(realised * 100)} from recorded sales.',
             ),
-          ],
-        ],
-      ),
+          ),
+      ],
     );
   }
-
-  Widget _darkMetric(
-    String label,
-    String value, {
-    Color color = Colors.white,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(
-        label.toUpperCase(),
-        style: FinStackType.caption.copyWith(color: Colors.white70),
-      ),
-      const SizedBox(height: 2),
-      FittedBox(
-        fit: BoxFit.scaleDown,
-        alignment: Alignment.centerLeft,
-        child: Text(
-          value,
-          style: FinStackType.amount.copyWith(fontSize: 15, color: color),
-        ),
-      ),
-    ],
-  );
 
   Widget _positionCard() {
     final remaining = _remaining;

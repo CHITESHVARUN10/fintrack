@@ -3,6 +3,10 @@ import { Link } from 'react-router-dom'
 import { motion, useReducedMotion, useScroll, useTransform } from 'framer-motion'
 import { PublicAccountLink } from '../components/layout/PublicAccountLink'
 import { LedgerStack } from './LedgerStack'
+import { Calculator } from './Calculator'
+import { PaymentStory } from './PaymentStory'
+import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/plus-jakarta-sans'
 import './landing.css'
 
 const chapters = [
@@ -15,7 +19,7 @@ const chapters = [
   {
     title: 'Expenses', color: '#ff916e', icon: 'M5 19 19 5M7 5h12v12',
     copy: 'Import a bank statement or add a UPI payment. Find it later by merchant, category or date.',
-    entries: [['Rent', 18000], ['Groceries', 6400], ['Subscriptions', 1200]],
+    entries: [['Groceries', 6800], ['Transport', 3200], ['Dining', 2480]],
     total: 'Total spent',
   },
   {
@@ -34,7 +38,14 @@ const familyMonths = [
 const familyCategories = ['Groceries', 'Bills', 'Transport']
 const budget = 30000
 const rupees = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 })
-const capabilities = ['Income tracking', 'Daily expenses', 'Investments', 'Family budgets', 'Subscriptions', 'Reports']
+const capabilities = ['Expense tracking', 'Family budgets', 'Investments', 'Subscriptions', 'Income tracking', 'Reports']
+
+const questions = [
+  ['Can I import a bank statement?', 'Yes. Upload a CSV or Excel statement with dates, descriptions and amounts. You can check each import in your history and review potential duplicates in Transactions.'],
+  ['What happens to my UPI screenshots?', 'FinStack sends the screenshot to Google Gemini to read payment details like the amount, date and recipient. You can also enter a payment manually or import a bank statement.'],
+  ['Who can see my transactions?', 'You choose which months to share with your family. Mark individual transactions as private to keep them out of the shared ledger, even during a shared month.'],
+  ['Can I track recurring payments?', 'Yes. Add the amount, billing date and frequency for each subscription. Check upcoming charges on your dashboard and link them to the payments you made.'],
+]
 
 function Arrow({ down = false }: { down?: boolean }) {
   return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24"
@@ -45,12 +56,17 @@ function Arrow({ down = false }: { down?: boolean }) {
 
 function Brand() {
   return <Link to="/" className="ledger-brand" aria-label="FinStack home">
-    <img src="/finstack-logo.png" alt="" width="35" height="35" />FinStack
+    <svg aria-hidden="true" width="42" height="42" viewBox="0 0 44 44" stroke="#171610" strokeWidth="2.6" strokeLinejoin="round">
+      {['#ac8aff', '#ff8666', '#ffdf37'].map((color, i) =>
+        <path key={color} transform={`translate(0 ${18 - i * 8})`} fill={color} d="M2 11 22 2l20 9v4l-20 9-20-9Z" />
+      )}
+      <path d="M2 11l20 9 20-9M22 20v4" fill="none" />
+    </svg>FinStack
   </Link>
 }
 
 function SampleLedger() {
-  const [active, setActive] = useState(0)
+  const [active, setActive] = useState(1)
   const chapter = chapters[active]
   const total = chapter.entries.reduce((sum, [, amount]) => sum + amount, 0)
   const section = useRef<HTMLElement>(null)
@@ -61,8 +77,8 @@ function SampleLedger() {
 
   return <section className="ledger-features" id="features" ref={section}>
     <div>
-      <h2>Inside the stack.</h2>
-      <div className="ledger-options">
+      <h2>Explore the stack.</h2>
+      <div className="ledger-options" role="group" aria-label="Sample ledger type">
         {chapters.map((item, index) => <button key={item.title} type="button"
           aria-pressed={index === active} aria-controls="sample-ledger"
           onClick={() => setActive(index)} style={{ '--chapter': item.color } as CSSProperties}>
@@ -71,12 +87,12 @@ function SampleLedger() {
           <Arrow />
         </button>)}
       </div>
-      <p className="ledger-copy">{chapter.copy}</p>
+      <p key={active} className="ledger-copy">{chapter.copy}</p>
     </div>
     <motion.div className="ledger-sheet" id="sample-ledger" aria-live="polite" aria-atomic="true"
       style={{ rotate: reduce ? 0 : angle, y: reduce ? 0 : lift }}>
       <div className="ledger-sheet-head" style={{ backgroundColor: chapter.color }}>
-        <h3>{chapter.title}</h3><span>Sample ledger</span>
+        <h3>{chapter.title}</h3><span>June · Sample ledger</span>
       </div>
       <div key={active} className="ledger-paper">
         <span>{chapter.total}</span>
@@ -103,9 +119,9 @@ function HouseholdBudget() {
 
   return <section className="ledger-family" ref={section} id="family">
     <div>
-      <h2>Your family<br />budget.</h2>
+      <h2>One budget.<br />Your rules.</h2>
       <p>See how much is left for the month. Each person chooses which months to share and which payments to keep private.</p>
-      <PublicAccountLink className="ledger-primary" signup><Arrow /></PublicAccountLink>
+      <Link to="/docs#family-dashboard">How month sharing works ↗</Link>
     </div>
     <figure className="ledger-budget">
       <figcaption>Sample family budget</figcaption>
@@ -132,47 +148,89 @@ function HouseholdBudget() {
   </section>
 }
 
-export function Landing() {
+function Questions() {
+  return <section className="ledger-questions" id="faq">
+    <div>
+      <h2>Questions?</h2>
+      <Link to="/docs">Browse the guides ↗</Link>
+    </div>
+    <div>{questions.map(([question, answer]) => <details key={question}>
+      <summary>{question}</summary>
+      <p>{answer}</p>
+    </details>)}</div>
+  </section>
+}
+
+function Hero() {
   const hero = useRef<HTMLElement>(null)
   const reduce = useReducedMotion()
   const { scrollYProgress } = useScroll({ target: hero, offset: ['start start', 'end start'] })
   const progress = useTransform(scrollYProgress, value => reduce ? 0 : value)
-  const strip = useTransform(progress, [0, 1], ['0%', '-11%'])
+  const strip = useTransform(progress, [0, 1], ['0%', '-16%'])
+  const exit = useTransform(progress, [0, .75], [0, -85])
+  const fade = useTransform(progress, [.08, .45], [1, 0])
 
+  return <>
+    <section className="ledger-hero" ref={hero}>
+      <motion.div className="ledger-intro" style={{ y: exit }}>
+        <motion.h1 style={{ opacity: fade }}>
+          <span className="headline-line"><span>Every rupee,</span></span>{' '}
+          <span className="headline-line"><span>in its <span className="headline-mark">place.<svg viewBox="0 0 260 35" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M5 25Q122 -2 251 10Q156 9 49 28" stroke="#9d78f7" strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </svg></span></span></span>
+        </motion.h1>
+        <p>Track daily spending, manage investments and build a budget with your family.</p>
+        <div className="ledger-actions">
+          <PublicAccountLink className="ledger-primary" signup><Arrow /></PublicAccountLink>
+          <a href="#features">Try the demo <Arrow down /></a>
+        </div>
+      </motion.div>
+      <div className="ledger-figure"><Calculator progress={progress} /></div>
+    </section>
+    <div className="ledger-strip" aria-hidden="true">
+      <motion.div style={{ x: strip }}>{[...capabilities, ...capabilities, ...capabilities].map((name, i) =>
+        <span key={i}><b />{name}</span>
+      )}</motion.div>
+    </div>
+  </>
+}
+
+function Closing() {
+  const section = useRef<HTMLElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: section, offset: ['start end', 'end end'] })
+  const progress = useTransform(scrollYProgress, value => reduce ? 0 : (1 - value) * .72)
+
+  return <section className="ledger-close" ref={section}>
+    <div>
+      <h2>Start your stack.</h2>
+      <PublicAccountLink className="ledger-primary" signup><Arrow /></PublicAccountLink>
+    </div>
+    <div className="ledger-stack"><LedgerStack progress={progress} /></div>
+  </section>
+}
+
+export function Landing() {
   return <div className="ledger-page">
     <header className="ledger-nav">
       <Brand />
       <nav aria-label="Main navigation">
-        <a href="#features">Features</a><a href="#family">For families</a>
-        <Link to="/docs">Docs</Link><Link to="/privacy">Privacy</Link>
+        <a href="#features">Features</a><a href="#how-it-works">How it works</a>
+        <a href="#family">For families</a><Link to="/docs">Docs</Link>
       </nav>
       <PublicAccountLink className="ledger-login"><Arrow /></PublicAccountLink>
     </header>
     <main>
-      <section className="ledger-hero" ref={hero}>
-        <div className="ledger-intro">
-          <h1>Every rupee,<br />in its <span>place.<svg viewBox="0 0 240 20" preserveAspectRatio="none" aria-hidden="true">
-            <path d="M2 13Q78 -3 238 5L233 13Q92 6 4 20Z" fill="#a993ef" />
-          </svg></span></h1>
-          <p>Track income, everyday spending and investments. Share a budget with your family and choose what stays private.</p>
-          <div className="ledger-actions">
-            <PublicAccountLink className="ledger-primary" signup><Arrow /></PublicAccountLink>
-            <a href="#features">Try the demo <Arrow down /></a>
-          </div>
-        </div>
-        <div className="ledger-figure"><LedgerStack progress={progress} /></div>
-      </section>
-      <div className="ledger-strip" aria-hidden="true">
-        <motion.div style={{ x: strip }}>{[...capabilities, ...capabilities].map((name, i) =>
-          <span key={i}><b>✳</b>{name}</span>
-        )}</motion.div>
-      </div>
+      <Hero />
       <SampleLedger />
+      <PaymentStory />
       <HouseholdBudget />
+      <Questions />
+      <Closing />
     </main>
     <footer className="ledger-footer">
       <Brand /><span>© 2026 FinStack Inc.</span>
-      <nav aria-label="Footer"><Link to="/docs">Docs</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></nav>
+      <nav aria-label="Footer"><a href="#faq">FAQ</a><Link to="/docs">Docs</Link><Link to="/privacy">Privacy</Link><Link to="/terms">Terms</Link></nav>
     </footer>
   </div>
 }

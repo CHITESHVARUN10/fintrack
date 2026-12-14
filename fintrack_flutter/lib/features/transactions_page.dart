@@ -10,6 +10,7 @@ import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
 import '../widgets/category_picker.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/states.dart';
@@ -537,33 +538,22 @@ class _TransactionsPageState extends State<TransactionsPage> {
     String value(String key) =>
         unavailable ? '—' : inrPaise((summary[key] as num?) ?? 0);
     return [
-      LedgerHeading(
-        title: familyView ? 'Family ledger' : 'My ledger',
+      FinanceCover(
+        label: familyView ? 'Family spending' : 'My spending',
+        value: value('actualExpenditurePaise'),
+        detail: firstLoad ? 'Loading ledger…' : _periodTitle(context),
         color: ledgerLavender,
         icon: Icons.receipt_long_outlined,
-        period: _periodTitle(context),
-        note: firstLoad
-            ? 'Loading ledger…'
-            : unavailable
-            ? null
-            : '$total transaction${total == 1 ? '' : 's'}',
-        footer: Row(
-          children: [
-            Expanded(
-              child: _SummaryStat(
-                label: 'Spent',
-                value: value('actualExpenditurePaise'),
-                highlight: true,
-              ),
-            ),
-            Expanded(
-              child: _SummaryStat(
-                label: 'Movement',
-                value: value('totalMovementPaise'),
-              ),
-            ),
-          ],
-        ),
+        children: [
+          FinanceRow(
+            label: 'Total movement',
+            amount: value('totalMovementPaise'),
+            detail: unavailable
+                ? null
+                : '$total transaction${total == 1 ? '' : 's'}',
+            icon: Icons.swap_horiz,
+          ),
+        ],
       ),
       const SizedBox(height: 14),
       _scopeToggle(),
@@ -837,7 +827,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
             subcategory.isNotEmpty
         ? '$category / $subcategory'
         : category;
-    final creator = (t['createdBy'] as Map?)?['name'];
+    final creator = t['createdBy'] is Map ? t['createdBy']['name'] : null;
     final meta = [
       if (categoryLabel.isNotEmpty) categoryLabel,
       if (offset) 'Offset',
@@ -852,10 +842,10 @@ class _TransactionsPageState extends State<TransactionsPage> {
         ? FinStackColors.errorContainer
         : FinStackColors.surface;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 3),
+      padding: const EdgeInsets.only(bottom: 9, right: 3),
       child: _HardPress(
         onTap: () => _showDetail(t),
-        shadow: 0,
+        shadow: 2,
         padding: const EdgeInsets.all(12),
         semanticLabel:
             '$vendor, $mode, $amount, ${offset ? 'Offset' : statusLabel}',
@@ -866,16 +856,17 @@ class _TransactionsPageState extends State<TransactionsPage> {
               height: 38,
               decoration: BoxDecoration(
                 color: isIncome
-                    ? FinStackColors.tertiary
-                    : FinStackColors.surfaceContainer,
-                border: Border.all(color: FinStackColors.onSurface, width: 2),
+                    ? reportGreen
+                    : offset
+                    ? ledgerBlue
+                    : receiptPaper,
+                border: Border.all(color: FinStackColors.border, width: 1.8),
+                borderRadius: BorderRadius.circular(9),
               ),
               child: Icon(
                 _typeIcon(type),
-                size: 19,
-                color: isIncome
-                    ? lightPalette.onSurface
-                    : FinStackColors.onSurface,
+                size: 20,
+                color: lightPalette.onSurface,
               ),
             ),
             const SizedBox(width: 11),
@@ -897,7 +888,7 @@ class _TransactionsPageState extends State<TransactionsPage> {
                     const SizedBox(height: 3),
                     Text(
                       meta,
-                      maxLines: 1,
+                      maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 10.5,
@@ -1030,54 +1021,6 @@ class _TransactionsPageState extends State<TransactionsPage> {
   }
 }
 
-class _SummaryStat extends StatelessWidget {
-  const _SummaryStat({
-    required this.label,
-    required this.value,
-    this.highlight = false,
-  });
-  final String label;
-  final String value;
-  final bool highlight;
-
-  @override
-  Widget build(BuildContext context) {
-    final fill = highlight
-        ? Color.alphaBlend(
-            receiptPaper.withValues(alpha: .28),
-            FinStackColors.surface,
-          )
-        : FinStackColors.surface;
-    final edge = BorderSide(color: FinStackColors.border);
-    return Container(
-      decoration: BoxDecoration(
-        color: fill,
-        border: Border(top: edge, right: highlight ? edge : BorderSide.none),
-      ),
-      padding: const EdgeInsets.all(12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: FinStackColors.inkOn(fill)),
-          ),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: _numStyle(size: 22, color: FinStackColors.inkOn(fill)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _SkeletonFeed extends StatelessWidget {
   const _SkeletonFeed();
 
@@ -1188,7 +1131,8 @@ class _HardPressState extends State<_HardPress> {
       padding: widget.padding,
       decoration: BoxDecoration(
         color: widget.color ?? FinStackColors.surface,
-        border: Border.all(color: FinStackColors.onSurface, width: 2.5),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: FinStackColors.border, width: 2),
         boxShadow: enabled && !_down
             ? [
                 BoxShadow(
@@ -1242,16 +1186,23 @@ class _SheetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
+    final fill = enabled
+        ? color
+        : Color.alphaBlend(
+            color.withValues(alpha: .45),
+            FinStackColors.surface,
+          );
+    final ink = FinStackColors.inkOn(fill);
     return _HardPress(
       onTap: onPressed,
-      color: enabled ? color : color.withValues(alpha: 0.45),
+      color: fill,
       padding: padding,
       semanticLabel: label,
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: fontSize + 4),
+            Icon(icon, size: fontSize + 4, color: ink),
             const SizedBox(width: 6),
           ],
           Flexible(
@@ -1261,6 +1212,7 @@ class _SheetButton extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
+                color: ink,
                 fontSize: fontSize,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 0.5,
@@ -2205,55 +2157,20 @@ class _TxDetailSheetState extends State<_TxDetailSheet> {
                 closeLabel: 'Close transaction',
               ),
               const SizedBox(height: 12),
-              ClipPath(
-                clipper: const ReceiptEdge(),
-                child: Container(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 22),
-                  decoration: BoxDecoration(
-                    color: receiptPaper,
-                    border: Border(
-                      top: BorderSide(color: FinStackColors.border, width: 3),
-                    ),
+              FinanceCover(
+                label: name,
+                value: inrPaise(paise),
+                detail: _fmtDate('${tx['occurredAt'] ?? ''}'),
+                color: receiptPaper,
+                icon: _typeIcon('${tx['type'] ?? ''}'),
+                children: [
+                  FinanceRow(
+                    icon: Icons.receipt_long_outlined,
+                    label:
+                        "${_typeLabels[tx['type']] ?? 'Transaction'} · $mode",
+                    amount: statusLabel,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        name,
-                        style: TextStyle(
-                          color: lightPalette.onSurface,
-                          fontSize: 17,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          inrPaise(paise),
-                          style: _numStyle(
-                            size: 32,
-                            color: lightPalette.onSurface,
-                          ),
-                        ),
-                      ),
-                      Divider(color: lightPalette.onSurface, thickness: 1),
-                      Text(
-                        [
-                          _typeLabels[tx['type']] ?? 'Transaction',
-                          _fmtDate('${tx['occurredAt'] ?? ''}'),
-                          mode,
-                          if (statusLabel.isNotEmpty) statusLabel,
-                        ].join(' · '),
-                        style: _labelStyle(
-                          color: lightPalette.onSurface,
-                          size: 11,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                ],
               ),
               const SizedBox(height: 14),
               BrutalCard(
@@ -2319,8 +2236,12 @@ class _TxDetailSheetState extends State<_TxDetailSheet> {
                   ],
                 ),
               ),
+              const SizedBox(height: 12),
               ExpansionTile(
-                tilePadding: const EdgeInsets.symmetric(horizontal: 6),
+                leading: const Icon(Icons.info_outline),
+                backgroundColor: FinStackColors.surface,
+                collapsedBackgroundColor: FinStackColors.surface,
+                tilePadding: const EdgeInsets.symmetric(horizontal: 12),
                 childrenPadding: const EdgeInsets.fromLTRB(6, 0, 6, 10),
                 title: const Text('Transaction details'),
                 children: [
@@ -2339,6 +2260,9 @@ class _TxDetailSheetState extends State<_TxDetailSheet> {
                             ? '${financeName ?? 'Linked'}${financeRole == null ? '' : ' · $financeRole'}'
                             : 'Unlinked',
                       ),
+                    if (tx['productName'] != null)
+                      ('Product', '${tx['productName']}'),
+                    if (tx['notes'] != null) ('Notes', '${tx['notes']}'),
                     ('Sources', '${sources.length}'),
                   ])
                     Padding(

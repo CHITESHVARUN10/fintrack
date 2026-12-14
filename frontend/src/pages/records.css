@@ -1,0 +1,100 @@
+.records :is(.led-card,.led-card-sm,.led-table-card,.pmt-table-card,.pmt-card,.pmt-item-card,.led-vendor-card,.led-empty,.pmt-empty,.pmt-suggest) {
+  border-radius: 12px;
+  box-shadow: 4px 4px var(--shadow);
+  overflow-wrap: anywhere;
+}
+.records :is(.led-table-card,.pmt-table-card) { overflow: clip; }
+.records :is(.led-btn,.led-input,.led-select,.led-input-xs,.pmt-btn,.pmt-icon-btn) {
+  border-radius: 7px;
+  text-transform: none;
+  letter-spacing: 0;
+  font-family: var(--font-body);
+}
+.records :is(.led-label,.pmt-label,.led-field,.pmt-card-meta) { font: 700 13px/1.5 var(--font-body); letter-spacing: 0; text-transform: none; }
+.records :is(.led-tag,.pmt-tag) { border-radius: 5px; white-space: normal; overflow-wrap: anywhere; }
+.records .record-back { align-self: flex-start; font-size: 14px; }
+.record-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(100%,320px),1fr)); gap: 20px; }
+.record-grid.vendor-list { grid-template-columns: repeat(auto-fill,minmax(min(100%,475px),1fr)); }
+.record-grid > :is(.led-vendor-editing,.pmt-empty) { grid-column: 1/-1; }
+.record-name { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; width: 100%; }
+.record-name .led-tag { margin-left: auto; }
+.record-initials {
+  display: grid;
+  place-items: center;
+  flex: none;
+  height: 40px;
+  width: 40px;
+  background: #ffb994;
+  border: 2px solid;
+  border-radius: 9px;
+  color: #181711;
+  font: 800 19px var(--font-display);
+  box-shadow: 2px 2px;
+}
+.record-grid article:nth-child(4n+2) .record-initials { background: #c9b8ff; }
+.record-grid article:nth-child(4n+3) .record-initials { background: #a8e2ca; }
+.record-grid article:nth-child(4n) .record-initials { background: #ffe36c; }
+.records :is(.led-vendor-name,.pmt-name-link) { font: 800 22px/1.1 var(--font-display); letter-spacing: -.035em; min-width: 0; text-decoration: none; }
+.records .pmt-name-link:hover { text-decoration: underline; color: inherit; }
+.records .led-vendor-actions { margin-top: auto; padding-top: 14px; }
+.records .led-vendor-actions .led-btn { font-size: 12px; padding: 8px 10px; }
+.records .led-vendor-meta { width: 100%; }
+.records .led-vendor-right:empty { display: none; }
+.records .led-vendor-sells { font-size: 14px; }
+.records .led-hits { font: 650 12px var(--font-body); }
+.records .vendor-query > :is(input,select,button) { min-height: 44px; }
+.records .finance-rail .led-filter-row { align-items: end; width: 100%; }
+.records .finance-rail .led-field { flex: 1 1 134px; max-width: none; min-width: 0; }
+.records .finance-rail :is(input,select) { width: 100%; min-width: 0; }
+.records .member-spend { display: block; }
+.records .led-pill { flex-wrap: wrap; max-width: 100%; border-radius: 8px; }
+.records .plan-price { font: 800 32px/1.2 var(--font-display); letter-spacing: -.045em; }
+.plan-query,.records .plan-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.records .finance-choice button { white-space: nowrap; }
+.plan-query label:first-child { flex: 1 1 240px; }
+.plan-query label:nth-child(2) { flex: 0 1 180px; }
+.plan-query input,.plan-query select { width: 100%; }
+.records .pmt-card-top,.records .pmt-row-between { flex-wrap: wrap; align-items: center; }
+.records .pmt-card-actions button { min-height: 40px; }
+.records .plan-change { display: grid; grid-template-columns: minmax(95px,1fr) 2fr auto; padding-block: 10px; border-bottom: 1px solid var(--border-subtle); }
+.plan-detail .finance-metric:nth-child(n+3) strong { font-size: clamp(20px,2.3cqw,29px); }
+.records .pmt-table td { white-space: normal; overflow-wrap: anywhere; }
+@container finance (max-width: 760px) {
+  .records .led-product-form { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .records .led-grid-3 { grid-template-columns: 1fr; }
+  .records :is(.plan-actions,.finance-rail > .led-row) { width: 100%; }
+  .records :is(.plan-actions,.finance-rail > .led-row) button:first-child { flex-grow: 1; }
+  .records .finance-rail .finance-btn { padding: 10px; font-size: 13px; }
+  .records .plan-change { font-size: 12px; gap: 6px; }
+  :is(.plan-detail,.vendor-profile) :is(.pmt-table,.led-table.compact) { min-width: 0; width: 100%; display: block; }
+  :is(.plan-detail,.vendor-profile) thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  :is(.plan-detail,.vendor-profile) tbody { display: block; }
+  :is(.plan-detail,.vendor-profile) tr { display: grid; gap: 8px; padding: 14px; border-top: 1px solid var(--border); }
+  :is(.plan-detail,.vendor-profile) :is(.pmt-table,.led-table.compact) td {
+    display: flex; align-items: center; justify-content: space-between; text-align: right;
+    gap: 8px; padding: 0; border: 0; min-width: 0; white-space: normal; overflow-wrap: anywhere;
+  }
+  :is(.plan-detail,.vendor-profile) td[data-label]::before { content: attr(data-label); font: 650 12px var(--font-body); text-align: left; color: var(--text-secondary); }
+  .vendor-profile td .led-stack { min-width: 0; }
+  .vendor-profile td .led-input-xs { max-width: 100%; }
+}
+@container finance (max-width: 390px) {
+  .records .finance-rail .led-field { flex-basis: 110px; }
+  .records .plan-query label:nth-child(2) { flex-grow: 1; }
+  .records .finance-rail > .finance-choice, .records .finance-rail > .finance-btn { width: 100%; }
+  .records .finance-choice button { padding-inline: 4px; }
+  .records .plan-actions .pmt-btn:first-child { width: 100%; }
+  .records .led-product-form { grid-template-columns: 1fr; }
+  .records .led-vendor-actions-left { display: grid; grid-template-columns: 1fr 1fr; }
+  .record-grid .pmt-item-card { padding: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .record-grid article { animation: finance-appear .28s ease-out; }
+  .record-grid article:hover .record-initials { transform: rotate(-6deg); }
+  .record-initials { transition: transform .2s ease; }
+}
+.vendor-create.led-modal { border-radius: 12px; overflow: hidden; }
+.vendor-create .led-modal-head { background: #a8e2ca; color: #171610; }
+.vendor-create .led-modal-title { font: 800 25px/1.2 'Bricolage Grotesque Variable', sans-serif; text-transform: none; letter-spacing: -.04em; }
+.vendor-create :is(.led-input,.led-select,.led-btn,.led-card-warm) { border-radius: 7px; }
+.vendor-create .led-field,.vendor-create .led-label { letter-spacing: 0; font: 700 13px/1.5 'Plus Jakarta Sans Variable', sans-serif; text-transform: none; }

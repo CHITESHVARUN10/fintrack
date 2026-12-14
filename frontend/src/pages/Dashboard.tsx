@@ -12,6 +12,8 @@ import { formatCurrency, formatDate } from '../lib/format'
 import { cn } from '../lib/cn'
 import { Badge } from '../components/ui/Badge'
 import './entry-overview.css'
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import './overview.css'
 
 const formatLedgerCurrency = formatCurrency
 
@@ -83,6 +85,7 @@ export function Dashboard() {
   // permanent "just now" label. Keyed on the payload so each fetch re-stamps.
   const loadedAt = useMemo(() => (data ? new Date() : null), [data])
 
+  const [breakdown, setBreakdown] = useState<'Category' | 'Vendor'>('Category')
   const [activeCat, setActiveCat] = useState<number | null>(null)
   const [activeVendor, setActiveVendor] = useState<number | null>(null)
   const [activeBar, setActiveBar] = useState<string | null>(null)
@@ -153,81 +156,40 @@ export function Dashboard() {
   const visibleBars = categories.slice(0, 6)
   const hiddenBars = categories.length - visibleBars.length
 
-  const chips: { label: string; color: 'yellow' | 'surface' | 'white' }[] = [
-    { label: `Subscriptions: ${formatCurrency(data.monthlyBurnBreakdown?.Subscriptions || 0)}/mo equivalent`, color: 'yellow' },
-    { label: `Investments SIP: ${formatCurrency(data.monthlyBurnBreakdown?.Investments || 0)}/mo`, color: 'surface' },
-  ]
+  const month = loadedAt?.toLocaleDateString('en-IN', { month: 'long', year: 'numeric', timeZone: 'Asia/Kolkata' })
+  const byCategory = breakdown === 'Category'
 
   return (
-    <div className="fse-dash">
-      <div className="fse-dash-head">
-        <h1 className="fse-page-h1">Overview</h1>
-        <div className="fse-live" title={loadedAt?.toLocaleString('en-IN')}>
-          <span className="fse-live-dot" aria-hidden="true" />
-          <span>
-            Updated{' '}
-            {loadedAt
-              ? loadedAt.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })
-              : '—'}{' '}
-            · {memberName}
-          </span>
+    <div className="fse-dash finance-view overview">
+      <FinanceCover page="overview" title="Monthly overview" detail={
+        <span title={loadedAt?.toLocaleString('en-IN')}>
+          {memberName} · {month} · Updated {loadedAt?.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}
+        </span>
+      }>
+        <section className="finance-metrics" aria-label="Key financial metrics">
+          <FinanceMetric label="Net this month" value={<CountUp value={net} format={formatLedgerCurrency} />}
+            note={<>{received > 0 ? `${Math.round(net / received * 100)}% of income` : 'No income this month'}
+              {refunds > 0 && ` · Includes ${formatCurrency(refunds)} in refunds`}</>} />
+          <FinanceMetric label="Income received" value={<CountUp value={received} format={formatCurrency} />}
+            note={<Link to="/income">Income sources ↗</Link>} />
+          <FinanceMetric label="Spent this month" value={<CountUp value={spent} format={formatCurrency} />}
+            note={<Link to="/transactions">Transactions ↗</Link>} />
+          <FinanceMetric label="Portfolio value" value={<CountUp value={data.investmentPortfolioValue.totalCurrentValue} format={formatCurrency} />}
+            note={<Link to="/investments">Investments ↗</Link>} />
+        </section>
+        <div className="finance-rail">
+          <span>Subscriptions · {formatCurrency(data.monthlyBurnBreakdown?.Subscriptions || 0)}/mo equivalent</span>
+          <span>Investment SIPs · {formatCurrency(data.monthlyBurnBreakdown?.Investments || 0)}/mo</span>
+          <Link to="/budgets">Check budgets ↗</Link>
         </div>
-      </div>
-
-      <section className="fse-kpis" aria-label="Key financial metrics">
-        <div className="fse-kpi is-accent">
-          <div className="fse-kpi-top">
-            <span className="fse-kpi-label">Income Received This Month</span>
-            <Icon name="account_balance_wallet" className="text-[18px]" aria-hidden="true" />
-          </div>
-          <div className="fse-kpi-value">
-            <CountUp value={received} format={formatLedgerCurrency} />
-          </div>
-        </div>
-
-        <div className="fse-kpi">
-          <div className="fse-kpi-top">
-            <span className="fse-kpi-label">Spent This Month</span>
-            <Icon name="shopping_cart" className="text-[18px]" aria-hidden="true" />
-          </div>
-          <div className="fse-kpi-value">
-            <CountUp value={spent} format={formatLedgerCurrency} />
-          </div>
-        </div>
-
-        <div className="fse-kpi is-cyan">
-          <div className="fse-kpi-top">
-            <span className="fse-kpi-label">Investments Worth</span>
-            <Icon name="show_chart" className="text-[18px]" aria-hidden="true" />
-          </div>
-          <div className="fse-kpi-value">
-            <CountUp value={data.investmentPortfolioValue.totalCurrentValue} format={formatCurrency} />
-          </div>
-        </div>
-
-        <div className="fse-kpi">
-          <div className="fse-kpi-top">
-            <span className="fse-kpi-label">Net This Month</span>
-            <Icon name="savings" className="text-[18px]" aria-hidden="true" />
-          </div>
-          <div className="fse-kpi-value">
-            <CountUp value={net} format={formatLedgerCurrency} />
-            {refunds > 0 && <small className="fse-kicker">Includes {formatLedgerCurrency(refunds)} in refunds</small>}
-          </div>
-          <div style={{ fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)', marginTop: 2 }}>
-            {received > 0
-              ? `${Math.round(net / received * 100)}% of income`
-              : 'No income this month'}
-          </div>
-        </div>
-      </section>
+      </FinanceCover>
 
       <section className="fse-analytics" aria-label="Spend analytics">
         <ChartPanel className="min-w-0">
           <div className="fse-panel">
             <div className="fse-panel-head">
-              <h2>Monthly Spend Breakdown</h2>
-              <p className="fse-panel-sub">From your transactions this month (individual)</p>
+              <h2>Top spending categories</h2>
+              <p className="fse-panel-sub">Your individual transactions this month</p>
             </div>
 
             {categories.length === 0 ? (
@@ -269,21 +231,16 @@ export function Dashboard() {
                   )
                 })}
                 {hiddenBars > 0 && (
-                  <span className="fse-more">+{hiddenBars} more categories — open Transactions for all</span>
+                  <Link className="finance-link" to="/transactions">View {hiddenBars} more in Transactions ↗</Link>
                 )}
               </div>
             )}
 
             <div className="fse-panel-foot">
-              <span className="fse-kicker">Actual spend (transactions) this month</span>
+              <span className="fse-kicker">Transaction spending</span>
               <div className="fse-spend-line">
                 <span className="fse-spend-val">{formatCurrency(actualSpend)}</span>
                 <span className="fse-spend-count">{txnCount} {txnCount === 1 ? 'expense' : 'expenses'}</span>
-              </div>
-              <div className="fse-chips">
-                {chips.map((c) => (
-                  <Badge key={c.label} color={c.color}>{c.label}</Badge>
-                ))}
               </div>
             </div>
           </div>
@@ -291,33 +248,23 @@ export function Dashboard() {
 
         <ChartPanel className="min-w-0" delay={0.06}>
           <div className="fse-panel">
-            <div className="fse-panel-head">
-              <h2>Category Breakdown</h2>
-              <p className="fse-panel-sub">Your spend by category (transactions)</p>
+            <div className="finance-split">
+              <h2>Spending share</h2>
+              <div className="finance-choice" role="group" aria-label="Break down spending by">
+                {(['Category', 'Vendor'] as const).map(option =>
+                  <button type="button" key={option} onClick={() => setBreakdown(option)} aria-pressed={breakdown === option}>
+                    {option}
+                  </button>)}
+              </div>
             </div>
             <EntryTicks
-              items={catTicks}
-              total={catTotal}
-              totalLabel="Total spend"
-              activeIndex={activeCat}
-              onActiveChange={setActiveCat}
-            />
-          </div>
-        </ChartPanel>
-
-        <ChartPanel className="min-w-0" delay={0.12}>
-          <div className="fse-panel">
-            <div className="fse-panel-head">
-              <h2>Vendor Breakdown</h2>
-              <p className="fse-panel-sub">Your top vendors this month</p>
-            </div>
-            <EntryTicks
-              items={vendorTicks}
-              total={vendorTotal}
-              totalLabel="Top vendors"
-              showAmountInLegend
-              activeIndex={activeVendor}
-              onActiveChange={setActiveVendor}
+              key={breakdown}
+              items={byCategory ? catTicks : vendorTicks}
+              total={byCategory ? catTotal : vendorTotal}
+              totalLabel={byCategory ? 'Total spend' : 'Top vendors'}
+              showAmountInLegend={!byCategory}
+              activeIndex={byCategory ? activeCat : activeVendor}
+              onActiveChange={byCategory ? setActiveCat : setActiveVendor}
             />
           </div>
         </ChartPanel>
@@ -325,12 +272,12 @@ export function Dashboard() {
 
       <section aria-label="Upcoming payments">
         <div className="fse-upcoming-head">
-          <h2>Upcoming Payments</h2>
+          <h2>Upcoming payments</h2>
           <div className="fse-upcoming-actions">
             {data.upcomingPayments.length > 0 && (
               <Badge color="surface">{data.upcomingPayments.length} due this week</Badge>
             )}
-            <Link to="/subscriptions" className="fse-text-link">View All →</Link>
+            <Link to="/subscriptions" className="fse-text-link">View all →</Link>
           </div>
         </div>
 

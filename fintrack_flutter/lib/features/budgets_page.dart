@@ -3,6 +3,7 @@ import '../core/api_client.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
 import '../widgets/ledger_heading.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/workspace.dart';
 import '../core/format.dart';
 import '../widgets/states.dart';
@@ -44,7 +45,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
     try {
       final r = await ApiClient.dio.get('/budgets');
       if (!mounted) return;
-      setState(() => items = r.data['items'] ?? r.data ?? []);
+      final payload = r.data;
+      setState(
+        () => items = payload is List ? payload : payload['items'] ?? [],
+      );
     } catch (_) {
       if (mounted) {
         setState(
@@ -58,8 +62,8 @@ class _BudgetsPageState extends State<BudgetsPage> {
   }
 
   Future<void> save() async {
-    final paise = (double.tryParse(amountCtrl.text) ?? 0) * 100;
-    if (paise <= 0) {
+    final paise = parseRupeesToPaise(amountCtrl.text);
+    if (paise == null) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(const SnackBar(content: Text('Enter a budget amount')));
@@ -75,9 +79,10 @@ class _BudgetsPageState extends State<BudgetsPage> {
               ? categoryCtrl.text.trim()
               : null,
           'period': period,
-          'amountPaise': paise.round(),
+          'amountPaise': paise,
         },
       );
+      if (!mounted) return;
       amountCtrl.clear();
       categoryCtrl.clear();
       await load();
@@ -101,7 +106,14 @@ class _BudgetsPageState extends State<BudgetsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final monthLabel = monthYearLabel(DateTime.now());
+    final budgets = items.whereType<Map>();
+    final family = budgets
+        .where((item) => item['scope'] == 'FAMILY')
+        .firstOrNull;
+    final remaining = _limit(family) - _spent(family);
+    final near = budgets
+        .where((item) => _limit(item) > 0 && _spent(item) / _limit(item) >= .7)
+        .length;
     return WorkspaceScaffold(
       title: 'Budgets',
       body: loading
@@ -114,13 +126,25 @@ class _BudgetsPageState extends State<BudgetsPage> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
                 children: [
-                  LedgerHeading(
-                    title: 'Spending limits',
-                    color: receiptPaper,
-                    icon: Icons.savings_outlined,
-                    period: monthLabel,
-                    note:
-                        '${items.length} budget${items.length == 1 ? '' : 's'}',
+                  FinanceCover(
+                    label: family == null
+                        ? 'Budgets'
+                        : '${_title(family['period'])} family budget',
+                    value: family == null
+                        ? 'Spending limits'
+                        : '${inrPaise(remaining.abs())} ${remaining < 0 ? 'over' : 'left'}',
+                    color: ledgerLavender,
+                    icon: Icons.track_changes_outlined,
+                    detail: '${items.length} active · $near at 70% or more',
+                    children: [
+                      if (family != null)
+                        FinanceRow(
+                          label: 'Family spending',
+                          amount: inrPaise(_spent(family)),
+                          detail: 'Limit ${inrPaise(_limit(family))}',
+                          icon: Icons.home_outlined,
+                        ),
+                    ],
                   ),
                   const SizedBox(height: 14),
                   BrutalCard(
@@ -144,13 +168,35 @@ class _BudgetsPageState extends State<BudgetsPage> {
                                   .map(
                                     (value) => DropdownMenuItem(
                                       value: value,
-                                      child: Text(value),
+                                      child: Text(_title(value)),
                                     ),
                                   )
                                   .toList(),
                               onChanged: (value) {
                                 if (value != null) {
                                   setState(() => scope = value);
+                                }
+                              },
+                            ),
+                            DropdownButtonFormField<String>(
+                              initialValue: period,
+                              decoration: const InputDecoration(
+                                labelText: 'Period',
+                              ),
+                              items: [
+                                for (final option in [
+                                  'WEEKLY',
+                                  'MONTHLY',
+                                  'YEARLY',
+                                ])
+                                  DropdownMenuItem(
+                                    value: option,
+                                    child: Text(_title(option)),
+                                  ),
+                              ],
+                              onChanged: (value) {
+                                if (value != null) {
+                                  setState(() => period = value);
                                 }
                               },
                             ),
@@ -198,68 +244,83 @@ class _BudgetsPageState extends State<BudgetsPage> {
     );
   }
 
+  num _limit(Map? item) => num.tryParse('${item?['amountPaise']}') ?? 0;
+  num _spent(Map? item) => num.tryParse('${item?['spentPaise']}') ?? 0;
+
+  String _title(Object? value) {
+    final text = '${value ?? ''}';
+    return text.isEmpty ? '—' : text[0] + text.substring(1).toLowerCase();
+  }
+
   Widget _budgetCard(Map item) {
-    final limit = num.tryParse('${item['amountPaise']}') ?? 0;
-    final spent = num.tryParse('${item['spentPaise']}') ?? 0;
-    final ratio = limit <= 0 ? 0.0 : (spent / limit).clamp(0.0, 1.0);
-    final over = spent > limit;
+    final limit = _limit(item);
+    final spent = _spent(item);
+    final ratio = limit > 0 ? spent / limit : 0.0;
     final category = '${item['category'] ?? ''}';
-    final scope = '${item['scope'] ?? ''}';
+    final left = limit - spent;
+    final used = '${(ratio * 100).round()}% used';
+    final fill = ratio >= 1
+        ? const Color(0xffff8866)
+        : ratio >= .7
+        ? const Color(0xffffdf38)
+        : reportGreen;
     return BrutalCard(
+      shadow: 3,
       child: Column(
-        spacing: 9,
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 9,
         children: [
-          Row(
+          Wrap(
+            spacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Expanded(
-                child: Text(
-                  category.isEmpty ? scope : '$scope · $category',
-                  style: Theme.of(context).textTheme.titleMedium,
-                ),
-              ),
-              const SizedBox(width: 8),
               Text(
-                inr(limit / 100),
-                style: FinStackType.amount.copyWith(fontSize: 14),
+                category.isEmpty ? _title(item['scope']) : category,
+                style: Theme.of(context).textTheme.titleLarge,
               ),
+              Text(_title(item['period']), style: FinStackType.caption),
             ],
           ),
-          Semantics(
-            label: 'Budget used',
-            value: '${(ratio * 100).round()} percent',
+          Wrap(
+            spacing: 10,
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              Text(
+                '${inrPaise(left.abs())} ${left < 0 ? 'over' : 'left'}',
+                style: FinStackType.amount.copyWith(fontSize: 16),
+              ),
+              Text(used, style: Theme.of(context).textTheme.labelLarge),
+            ],
+          ),
+          ExcludeSemantics(
             child: Container(
-              height: 12,
               decoration: brutal(
                 color: FinStackColors.surfaceContainer,
-                border: 2,
+                border: 1.5,
                 shadow: 0,
               ),
-              child: FractionallySizedBox(
-                alignment: Alignment.centerLeft,
-                widthFactor: ratio,
-                child: ColoredBox(
-                  color: over
-                      ? FinStackColors.accentPink
-                      : FinStackColors.onSurface,
+              child: TweenAnimationBuilder<double>(
+                duration: MediaQuery.disableAnimationsOf(context)
+                    ? Duration.zero
+                    : const Duration(milliseconds: 420),
+                curve: Curves.easeOutCubic,
+                tween: Tween(begin: 0, end: ratio.clamp(0.0, 1.0)),
+                builder: (_, value, _) => LinearProgressIndicator(
+                  value: value,
+                  minHeight: 12,
+                  color: fill,
+                  backgroundColor: FinStackColors.surfaceContainer,
                 ),
               ),
             ),
           ),
-          Row(
+          Wrap(
+            spacing: 8,
+            alignment: WrapAlignment.spaceBetween,
             children: [
-              Expanded(
-                child: Text(
-                  'Spent ${inr(spent / 100)}${over ? '' : ' (${(ratio * 100).round()}%)'}',
-                  style: FinStackType.caption,
-                ),
-              ),
-              if (over)
-                BrutalTag(
-                  label: 'Over budget',
-                  color: FinStackColors.errorContainer,
-                  textColor: FinStackColors.onErrorContainer,
-                ),
+              Text('Spent ${inrPaise(spent)}'),
+              Text('Limit ${inrPaise(limit)}'),
             ],
           ),
         ],

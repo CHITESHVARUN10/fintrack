@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import type { FamilyAnalytics } from '../types/api'
-import { PageHeader, LoadingBlock } from '../components/ui/PageHeader'
+import { LoadingBlock } from '../components/ui/PageHeader'
 import { analyticsService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 import { formatCurrency, indiaDateKey } from '../lib/format'
@@ -11,6 +11,7 @@ import { compactINR } from '../components/charts/chartTheme'
 import { TickDonut, VerticalBars } from '../components/family/WorkspaceCharts'
 import { CATEGORY_SERIES, LINE_COLORS, MODE_COLORS } from '../components/family/workspaceTheme'
 import './family-workspace.css'
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
 import './family-dashboard.css'
 
 const MODES = ['UPI', 'BANK', 'CASH', 'CARD', 'OTHER'] as const
@@ -54,6 +55,7 @@ function shortDayLabel(iso: string) {
 export function FamilyDashboard() {
   const { user, members } = useAuth()
   const familyId = user?.familyAccountId
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [from, setFrom] = useState(monthStartISO)
   const [to, setTo] = useState(todayISO)
   // Chips express exclusion (a filter is active only when it is unchecked),
@@ -130,6 +132,7 @@ export function FamilyDashboard() {
     if (excludedMembers.length && allowedMembers.length) params.members = allowedMembers.map(member => member.id).join(',')
     if (excludedModes.length) params.modes = allowedModes.join(',')
     fetchRange(params)
+    setFiltersOpen(false)
   }
 
   const reset = () => {
@@ -139,6 +142,7 @@ export function FamilyDashboard() {
     setExcludedMembers([])
     setExcludedModes([])
     fetchRange(range)
+    setFiltersOpen(false)
   }
 
   const month = from && calendarMonth(from.slice(0, 7)).from === from && calendarMonth(from.slice(0, 7)).to === to
@@ -198,10 +202,11 @@ export function FamilyDashboard() {
   }, [data])
 
   const highestDate = data?.highestDay?.date
+  const singleMonth = data?.monthlyArea?.length === 1 ? data.monthlyArea[0] : null
 
   if (!familyId) return (
-    <div className="fw-page family-report">
-      <PageHeader title="Family Dashboard" />
+    <div className="fw-page family-report finance-view">
+      <FinanceCover page="family" title="Family dashboard" detail="Household spending" />
       <div className="fw-card fw-stack">
         <p>Create or join a family to see shared spending.</p>
         <Link to="/settings#family">Create or join a family</Link>
@@ -210,11 +215,25 @@ export function FamilyDashboard() {
   )
 
   return (
-    <div className="fw-page family-report">
-      <header className="family-report-head"><div><h1>Family dashboard</h1>
-        <p>Household spending across members, categories and payment modes.</p></div>
-        <div className="family-period-stamp"><span>Reporting period</span><strong>{reportPeriod}</strong></div>
-      </header>
+    <div className="fw-page family-report finance-view">
+      <FinanceCover page="family" title="Family dashboard" detail={reportPeriod}>
+        {data && !loading && <div className="finance-metrics">
+          <FinanceMetric label="Actual spend" value={formatCurrency(totalSpend)}
+            note={data.expenseCount == null ? `${data.totalCount} total transactions` : `${data.expenseCount} ${data.expenseCount === 1 ? 'expense' : 'expenses'}`} />
+          <FinanceMetric label="Daily average" value={formatCurrency(data.avgDaily || 0)} note="Per day in this period" />
+          <FinanceMetric label="Transfers" value={formatCurrency((summary?.internalTransfersPaise || 0) / 100)} note="Excluded from spending" />
+          <FinanceMetric label="Highest day" value={data.highestDay && data.highestDay.spendPaise > 0 ? formatCurrency(data.highestDay.spend) : '—'}
+            note={data.highestDay && data.highestDay.spendPaise > 0 ? displayDate(data.highestDay.date) : 'No spending'} />
+        </div>}
+        <div className="finance-rail">
+          <span>{[
+            request.members ? memberOptions.filter(m => request.members.split(',').includes(m.id)).map(m => m.name).join(', ') : 'All members',
+            request.categories || 'All categories', request.modes?.split(',').join(', ') || 'All payment modes',
+          ].join(' · ')}</span>
+          <button type="button" className="finance-btn" aria-expanded={filtersOpen} aria-controls="family-filters"
+            onClick={() => setFiltersOpen(open => !open)}>{filtersOpen ? 'Hide filters' : 'Report filters'} {filtersOpen ? '−' : '+'}</button>
+        </div>
+      </FinanceCover>
 
       {error && (
         <div className="fw-status fw-status--error" role="alert">
@@ -223,7 +242,7 @@ export function FamilyDashboard() {
       )}
 
       <div className="fw-flow">
-        <section className="fw-card family-controls" aria-label="Dashboard filters">
+        <section hidden={!filtersOpen} id="family-filters" className="fw-card family-controls" aria-label="Dashboard filters">
           <div className="family-period-bar"><h2>Reporting period</h2>
             <div className="family-presets">{['Month to date', 'Last month', 'Last 7 days', 'Last 30 days'].map(preset => {
               const range = quickRange(preset)
@@ -264,6 +283,7 @@ export function FamilyDashboard() {
                 return (
                   <button
                     key={m.id}
+                    aria-label={m.name}
                     type="button"
                     aria-pressed={active}
                     onClick={() =>
@@ -288,6 +308,7 @@ export function FamilyDashboard() {
                 return (
                   <button
                     key={mode}
+                    aria-label={mode}
                     type="button"
                     aria-pressed={active}
                     onClick={() =>
@@ -315,63 +336,14 @@ export function FamilyDashboard() {
           </div></div>
         </section>
 
-        <p
-          className="fw-mono"
-          style={{
-            fontSize: 11,
-            color: 'var(--text-secondary)',
-            margin: '0 0 2px',
-          }}
-        >
-          Other members’ spending appears for months they have shared. <Link to="/settings#sharing">Manage month sharing</Link>.
+        <p className="finance-muted">
+          Other members’ spending appears for months they have shared. <Link className="finance-link" to="/settings#sharing">Manage month sharing</Link>
         </p>
 
         {loading && <LoadingBlock label="Loading family analytics…" />}
 
         {data && !loading && (
           <>
-            <div className="fw-grid-4">
-              <div className="fw-card fw-kpi">
-                <span className="fw-label" style={{ color: 'var(--text-secondary)' }}>
-                  Actual spend
-                </span>
-                <div>
-                  <div className="fw-kpi__value">{formatCurrency(totalSpend)}</div>
-                  <div className="fw-kpi__sub">{data.expenseCount == null ? `${data.totalCount} total transactions` : `${data.expenseCount} ${data.expenseCount === 1 ? 'expense' : 'expenses'}`}</div>
-                </div>
-              </div>
-              <div className="fw-card fw-kpi">
-                <span className="fw-label" style={{ color: 'var(--text-secondary)' }}>
-                  Daily average
-                </span>
-                <div>
-                  <div className="fw-kpi__value">{formatCurrency(data.avgDaily || 0)}</div>
-                  <div className="fw-kpi__sub">Across the reporting period</div>
-                </div>
-              </div>
-              <div className="fw-card fw-kpi">
-                <span className="fw-label" style={{ color: 'var(--text-secondary)' }}>
-                  Transfers
-                </span>
-                <div>
-                  <div className="fw-kpi__value">
-                    {formatCurrency((summary?.internalTransfersPaise || 0) / 100)}
-                  </div>
-                  <div className="fw-kpi__sub">Excluded from spending</div>
-                </div>
-              </div>
-              <div className="fw-card fw-kpi">
-                <span className="fw-label" style={{ color: 'var(--text-secondary)' }}>
-                  Highest day
-                </span>
-                <div className="fw-kpi__high">
-                  {data.highestDay && data.highestDay.spendPaise > 0
-                    ? `${data.highestDay.date} — ${formatCurrency(data.highestDay.spend)}`
-                    : '—'}
-                </div>
-              </div>
-            </div>
-
             <div className="fw-card fw-stack">
               <div className="fw-split">
                 <h2 className="fw-card-title">
@@ -390,6 +362,21 @@ export function FamilyDashboard() {
               </div>
               {(data.monthlyArea || []).length === 0 ? (
                 <div className="fw-empty">No monthly data in this range.</div>
+              ) : singleMonth ? (
+                <div className="family-comparison">
+                  {(['income', 'expense'] as const).map(key => {
+                    const maximum = Math.max(singleMonth.income, singleMonth.expense, 1)
+                    return <div key={key}>
+                      <div className="finance-split">
+                        <span>{key === 'income' ? 'Income' : 'Expense'} · {singleMonth.month}</span>
+                        <strong>{formatCurrency(singleMonth[key])}</strong>
+                      </div>
+                      <div className="family-track" aria-hidden="true">
+                        <div style={{ width: `${singleMonth[key] / maximum * 100}%`, background: LINE_COLORS[key] }} />
+                      </div>
+                    </div>
+                  })}
+                </div>
               ) : (
                 <AreaTrend
                   data={data.monthlyArea}

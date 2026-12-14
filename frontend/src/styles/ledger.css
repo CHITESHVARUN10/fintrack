@@ -1453,52 +1453,6 @@
   overflow-wrap: anywhere;
 }
 
-/* ---------------------------------------------------------------- budgets */
-.led-budget-form {
-  display: grid;
-  grid-template-columns: 150px minmax(0, 1fr) 150px 170px auto;
-  gap: 12px;
-  align-items: end;
-}
-
-.led-budget-bar {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 170px;
-}
-
-.led-budget-track {
-  flex: 1;
-  height: 12px;
-  overflow: hidden;
-  background: var(--bg-warm);
-  border: 1.5px solid var(--border);
-}
-
-.led-budget-fill {
-  height: 100%;
-  background: var(--nb-teal);
-  border-right: 1.5px solid var(--border);
-  transition: width 0.35s ease;
-}
-
-.led-budget-fill.warn {
-  background: var(--accent);
-}
-
-.led-budget-fill.over {
-  background: var(--nb-pink);
-}
-
-.led-budget-pct {
-  width: 42px;
-  font-family: var(--font-mono);
-  font-size: 11.5px;
-  font-weight: 800;
-  text-align: right;
-}
-
 /* -------------------------------------------------------- loading / empty */
 .led-loading {
   display: flex;
@@ -1580,7 +1534,6 @@
   .led-skel {
     animation: none;
   }
-  .led-budget-fill,
   .led-bar-fill {
     transition: none;
   }
@@ -1595,9 +1548,6 @@
     grid-template-columns: 1fr;
   }
   .led-quick-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .led-budget-form {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .led-product-form {
@@ -1653,7 +1603,6 @@
   }
   .led-quick-grid,
   .led-quick-row2,
-  .led-budget-form,
   .led-product-form {
     grid-template-columns: 1fr;
   }

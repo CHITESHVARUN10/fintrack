@@ -1,0 +1,127 @@
+.finance-view {
+  --font-display: 'Bricolage Grotesque Variable', system-ui, sans-serif;
+  --font-body: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+  --print-yellow: #ffdf38;
+  --print-ink: #171610;
+  container: finance / inline-size;
+  font-family: var(--font-body);
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+  max-width: 1360px;
+  margin-inline: auto;
+}
+.finance-view :is(h1,h2,h3) { font-family: var(--font-display); letter-spacing: -.04em; line-height: 1.1; font-weight: 800; text-transform: none; }
+.finance-view h2 { font-size: clamp(21px, 2.4cqw, 28px); }
+.finance-cover, .finance-panel, .finance-view :is(.fse-panel, .fw-card) {
+  background: var(--bg-card);
+  border: 2px solid var(--border);
+  box-shadow: 4px 4px var(--shadow);
+  border-radius: 12px;
+  min-width: 0;
+}
+.finance-cover { --cover: var(--print-yellow); overflow: clip; }
+.finance-cover--income { --cover: #abe2bf; }
+.finance-cover--investments { --cover: #b3dcf7; }
+.finance-cover--imports { --cover: #c9b8ff; }
+.finance-cover--transactions { --cover: #c9b8ff; }
+.finance-cover--vendors { --cover: #a8e2ca; }
+.finance-cover--subscriptions { --cover: #ffb994; }
+.finance-cover--family { --cover: #abe2bf; }
+.finance-cover--budgets { --cover: #c6b2ff; }
+.finance-cover--reports { --cover: #b3dcf7; }
+.finance-cover-band {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 13px clamp(17px, 2.6cqw, 34px);
+  color: var(--print-ink);
+  background: radial-gradient(#17161040 1px, transparent 1.3px) right center / 12px 12px,
+              var(--cover);
+  position: relative;
+  isolation: isolate;
+}
+.finance-cover-band::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(95deg,var(--cover) 65%,transparent);
+}
+.finance-cover-band > div { min-width: 0; padding-block: 6px; }
+.finance-cover-band svg { width: clamp(88px, 14cqw, 150px); flex: none; }
+.finance-cover-band h1 { overflow-wrap: anywhere; font-size: clamp(32px, 4.6cqw, 54px); line-height: 1; letter-spacing: -.055em; }
+.finance-detail { margin-top: 8px; font-size: 14px; font-weight: 650; overflow-wrap: anywhere; }
+.finance-detail a, .finance-view .finance-link { text-decoration: underline; text-underline-offset: 3px; font-weight: 750; }
+.finance-metrics { display: grid; grid-template-columns: 1.17fr 1fr 1fr 1fr; border-top: 2px solid var(--border); }
+.finance-metric { padding: clamp(15px, 2cqw, 24px); min-width: 0; overflow-wrap: anywhere; }
+.finance-metric:first-child { background: color-mix(in srgb, var(--cover) 23%, var(--bg-card)); }
+.finance-metric + .finance-metric { border-left: 1px solid var(--border-subtle); }
+.finance-metric > span, .finance-field { font: 700 13px/1.4 var(--font-body); }
+.finance-metric strong { display: block; margin-top: 5px; font: 800 clamp(21px, 3cqw, 38px)/1.12 var(--font-display); letter-spacing: -.04em; }
+.finance-metric small { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.finance-metric a { display: inline-flex; align-items: center; gap: 6px; }
+.finance-metric a:hover { text-decoration: underline; }
+.finance-rail, .finance-split { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.finance-rail { border-top: 1px solid var(--border-subtle); padding: 13px clamp(14px, 2cqw, 24px); font-size: 13px; font-weight: 650; }
+.finance-rail a { text-decoration: underline; text-underline-offset: 3px; }
+.finance-panel { padding: clamp(15px, 2.3cqw, 28px); }
+.finance-muted { font-size: 13px; line-height: 1.6; color: var(--text-secondary); }
+.finance-view .finance-btn, .finance-view .fw-btn {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  border: 2px solid var(--border);
+  border-radius: 7px;
+  padding: 10px 16px;
+  box-shadow: 3px 3px var(--shadow);
+  background: var(--print-yellow);
+  color: var(--print-ink);
+  font: 800 14px/1.5 var(--font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.finance-view :is(.finance-btn.secondary,.fw-btn--white) { background: var(--bg-card); color: var(--text-primary); }
+.finance-view :is(.finance-btn,.fw-btn):enabled:hover { transform: translate(-1px,-1px); box-shadow: 4px 4px var(--shadow); }
+.finance-view :is(.finance-btn,.fw-btn):enabled:active { transform: translate(2px,2px); box-shadow: 1px 1px var(--shadow); }
+.finance-field { display: grid; gap: 7px; min-width: 0; }
+.finance-field :is(input, select), .finance-view .fw-input {
+  width: 100%;
+  min-width: 0;
+  background: var(--bg-input);
+  border: 1.5px solid var(--border);
+  color: var(--text-primary);
+  border-radius: 6px;
+  padding: 10px;
+  min-height: 44px;
+  font: 650 14px/1.4 var(--font-body);
+  color-scheme: inherit;
+}
+.finance-choice { display: flex; padding: 4px; background: var(--bg-warm); border: 1.5px solid var(--border); border-radius: 8px; gap: 4px; }
+.finance-choice button { flex: 1; padding: 8px 12px; font-size: 13px; font-weight: 750; border-radius: 4px; }
+.finance-choice button[aria-pressed=true] { background: var(--text-primary); color: var(--bg-card); opacity: 1; }
+@container finance (max-width: 760px) {
+  .finance-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .finance-metric:nth-child(odd) { border-left: none; }
+  .finance-metric:nth-child(n+3) { border-top: 1px solid var(--border-subtle); }
+  .finance-cover-band h1 { font-size: clamp(28px, 7cqw, 39px); }
+  .finance-detail { font-size: 13px; }
+  .finance-cover-band svg { width: clamp(65px, 20cqw, 112px); }
+  .finance-field :is(input,select) { font-size: 16px; }
+}
+@container finance (max-width: 375px) {
+  .finance-metric { padding: 12px 9px; }
+  .finance-metric strong { font-size: 19px; }
+  .finance-cover-band { gap: 6px; padding: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .finance-print { transform-origin: center; animation: finance-arrive .55s cubic-bezier(.2,.85,.24,1.18) backwards; }
+  @keyframes finance-arrive { from { opacity: 0; transform: translateY(-20px) rotate(-12deg); } }
+  .finance-panel, .finance-metric strong { animation: finance-appear .32s ease-out; }
+  @keyframes finance-appear { from { opacity: .6; translate: 0 6px; } }
+  .finance-view .fse-bar-fill, .finance-view .budget-usage > span { transform-origin: left; animation: finance-grow .55s cubic-bezier(.15,.78,.29,1); }
+  @keyframes finance-grow { from { transform: scaleX(0); } }
+}

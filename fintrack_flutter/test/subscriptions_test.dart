@@ -6,6 +6,57 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets('search and status preserve the active cost including paise', (
+    tester,
+  ) async {
+    final interceptor = InterceptorsWrapper(
+      onRequest: (request, handler) {
+        handler.resolve(
+          Response(
+            requestOptions: request,
+            data: request.path == '/subscriptions'
+                ? [
+                    {
+                      '_id': 's1',
+                      'name': 'Stream Club',
+                      'amount': 499.5,
+                      'status': 'Active',
+                    },
+                    {
+                      '_id': 's2',
+                      'name': 'Music',
+                      'amount': 100,
+                      'status': 'Paused',
+                      'paymentMethod': 'UPI',
+                    },
+                  ]
+                : {'suggestions': []},
+          ),
+        );
+      },
+    );
+    ApiClient.dio.interceptors.add(interceptor);
+    addTearDown(() => ApiClient.dio.interceptors.remove(interceptor));
+    await tester.pumpWidget(
+      MaterialApp(theme: finStackTheme(), home: const SubscriptionsPage()),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'upi');
+    await tester.pumpAndSettle();
+    expect(find.text('Music'), findsOneWidget);
+    expect(find.text('Stream Club'), findsNothing);
+    expect(find.text('₹499.50/mo'), findsOneWidget);
+    await tester.tap(find.byTooltip('Filter by status'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Active'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('No matching plans'), findsOneWidget);
+    await tester.tap(find.byTooltip('Clear search'));
+    await tester.pumpAndSettle();
+    expect(find.text('Stream Club'), findsOneWidget);
+    expect(find.text('Music'), findsNothing);
+  });
+
   testWidgets('linking a candidate refreshes subscription payment history', (
     tester,
   ) async {

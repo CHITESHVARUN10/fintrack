@@ -3,6 +3,7 @@ import '../core/api_client.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/finance_transactions.dart';
@@ -31,9 +32,7 @@ const _maturityActions = {
 String _nameOf(Map m) =>
     '${m['stockName'] ?? m['fundName'] ?? m['assetName'] ?? m['title'] ?? ''}';
 
-/// Mirrors website Investments.tsx: GET (with ?type= filter) / POST / PUT / DELETE
-/// /investments with the same type-specific fields, plus GET /investments/summary
-/// for the header stats (the web page computes totals client-side instead).
+/// Keep the portfolio summary stable while filtering the loaded holdings.
 class InvestmentsPage extends StatefulWidget {
   const InvestmentsPage({super.key});
   @override
@@ -60,10 +59,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
     });
     try {
       final results = await Future.wait([
-        ApiClient.dio.get(
-          '/investments',
-          queryParameters: {if (tab != 'all') 'type': tab},
-        ),
+        ApiClient.dio.get('/investments'),
         ApiClient.dio.get('/investments/summary'),
       ]);
       if (!mounted) return;
@@ -145,24 +141,36 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
   @override
   Widget build(BuildContext context) {
     final overall = summary?['overall'];
-    final positions = items.whereType<Map>().toList();
+    final positions = items.whereType<Map>();
+    final visible = positions.where(
+      (item) => tab == 'all' || (item['investmentType'] ?? 'other') == tab,
+    );
+    final byType =
+        (summary?['byType'] as List?)?.whereType<Map>() ?? const <Map>[];
+    final values = {
+      for (final entry in byType)
+        entry['investmentType']: (entry['totalCurrentValue'] as num?) ?? 0,
+    };
     final invested =
         (overall is Map ? overall['totalInvested'] as num? : null) ??
         positions.fold<num>(
           0,
-          (sum, item) => sum + ((item['totalInvested'] as num?) ?? 0),
+          (sum, item) =>
+              sum +
+              (((item['investedAmount'] ?? item['totalInvested']) as num?) ??
+                  0),
         );
     final current =
         (overall is Map ? overall['totalCurrentValue'] as num? : null) ??
         positions.fold<num>(
           0,
-          (sum, item) => sum + ((item['currentValue'] as num?) ?? 0),
+          (sum, item) =>
+              sum +
+              (((item['valuedAmount'] ?? item['currentValue']) as num?) ?? 0),
         );
     final gain = current - invested;
-    final gainColor = gain >= 0
-        ? FinStackColors.successInk
-        : FinStackColors.onErrorContainer;
-
+    final sign = gain > 0 ? '+' : '';
+    String money(num value) => inrPaise(value * 100);
     return WorkspaceScaffold(
       title: 'Investments',
       action: BrutalButton(label: '+ Add', onPressed: openForm),
@@ -173,40 +181,30 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
               children: [
-                const WorkspaceIntro(
-                  'Portfolio',
-                  'Stocks, mutual funds, FDs and real estate.',
+                FinanceCover(
+                  label: 'Portfolio value',
+                  value: money(current),
+                  detail:
+                      '${positions.length} ${positions.length == 1 ? 'holding' : 'holdings'} across all asset classes',
                   icon: Icons.show_chart,
-                  color: reportGreen,
+                  color: ledgerBlue,
+                  children: [
+                    FinanceRow(
+                      label: 'Invested',
+                      amount: money(invested),
+                      icon: Icons.savings_outlined,
+                    ),
+                    FinanceRow(
+                      label: 'Gain / loss',
+                      amount: '$sign${money(gain)}',
+                      icon: gain < 0 ? Icons.trending_down : Icons.trending_up,
+                      detail: invested > 0
+                          ? '$sign${(gain / invested * 100).toStringAsFixed(1)}%'
+                          : null,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 8,
-                    children: [
-                      Expanded(child: _summaryTile('Invested', inr(invested))),
-                      Expanded(
-                        child: _summaryTile(
-                          'Current',
-                          inr(current),
-                          color: FinStackColors.brandYellow,
-                        ),
-                      ),
-                      Expanded(
-                        child: _summaryTile(
-                          'Gain / loss',
-                          '${gain > 0 ? '+' : ''}${inr(gain)}',
-                          valueColor: gainColor,
-                          detail: invested > 0
-                              ? '${gain > 0 ? '+' : ''}${(gain / invested * 100).toStringAsFixed(1)}%'
-                              : null,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 14),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
@@ -215,21 +213,31 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                       for (final value in _tabs)
                         ChoiceChip(
                           label: Text(
-                            _typeLabels[value]!.toUpperCase(),
-                            style: FinStackType.caption,
+                            [
+                              _typeLabels[value]!,
+                              if (values.containsKey(value) && current > 0)
+                                '${(values[value]! / current * 100).toStringAsFixed(1)}%',
+                            ].join(' · '),
+                            style: TextStyle(
+                              fontFamily: FinStackType.body,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                              color: tab == value
+                                  ? lightPalette.onSurface
+                                  : FinStackColors.onSurface,
+                            ),
                           ),
+                          selectedColor: FinStackColors.brandYellow,
+                          backgroundColor: FinStackColors.surface,
                           selected: tab == value,
-                          onSelected: (selected) {
-                            if (!selected) return;
-                            setState(() => tab = value);
-                            load();
-                          },
+                          showCheckmark: false,
+                          onSelected: (_) => setState(() => tab = value),
                         ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 12),
-                if (positions.isEmpty)
+                if (visible.isEmpty)
                   BrutalEmpty(
                     icon: Icons.show_chart,
                     message: tab == 'all'
@@ -237,7 +245,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                         : 'No investments match this type.',
                   )
                 else
-                  for (final item in positions)
+                  for (final item in visible)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: _investmentCard(item),
@@ -247,62 +255,32 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
     );
   }
 
-  Widget _summaryTile(
-    String label,
-    String value, {
-    Color? color,
-    Color? valueColor,
-    String? detail,
-  }) {
-    final ink = valueColor ?? FinStackColors.onSurface;
-    return BrutalCard(
-      color: color ?? FinStackColors.surface,
-      border: 2,
-      shadow: 3,
-      padding: const EdgeInsets.all(7),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisAlignment: MainAxisAlignment.center,
-        spacing: 4,
-        children: [
-          Text(label.toUpperCase(), style: FinStackType.caption),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: FinStackType.amount.copyWith(fontSize: 15, color: ink),
-            ),
-          ),
-          if (detail != null)
-            Text(detail, style: FinStackType.caption.copyWith(color: ink)),
-        ],
-      ),
-    );
-  }
-
   Widget _investmentCard(Map item) {
     final kind = '${item['investmentType'] ?? 'other'}';
     final isFd = kind == 'fd';
     final quantity = item['quantity'] as num?;
     final buyPrice = item['buyPrice'] as num?;
     final currentPrice = item['currentPrice'] as num?;
-    final invested = kind == 'stock' && quantity != null && buyPrice != null
-        ? quantity * buyPrice
-        : (isFd
-                      ? item['principalAmount'] ?? item['totalInvested']
-                      : item['totalInvested'])
-                  as num? ??
-              0;
-    final current = kind == 'stock' && quantity != null && currentPrice != null
-        ? quantity * currentPrice
-        : (isFd
-                      ? item['maturityAmount'] ??
-                            item['principalAmount'] ??
-                            item['currentValue']
-                      : item['currentValue'])
-                  as num? ??
-              0;
+    final invested =
+        (item['investedAmount'] as num?) ??
+        (kind == 'stock' && quantity != null && buyPrice != null
+            ? quantity * buyPrice
+            : (isFd
+                          ? item['principalAmount'] ?? item['totalInvested']
+                          : item['totalInvested'])
+                      as num? ??
+                  0);
+    final current =
+        (item['valuedAmount'] as num?) ??
+        (kind == 'stock' && quantity != null && currentPrice != null
+            ? quantity * currentPrice
+            : (isFd
+                          ? item['maturityAmount'] ??
+                                item['principalAmount'] ??
+                                item['currentValue']
+                          : item['currentValue'])
+                      as num? ??
+                  0);
     final gain = current - invested;
     final maturity = DateTime.tryParse('${item['maturityDate'] ?? ''}');
     final status = '${item['status'] ?? 'Active'}';
@@ -327,6 +305,8 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    FinanceInitials(name: _nameOf(item)),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,12 +425,12 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
               ],
             ),
           ),
-          Row(
+          Wrap(
             spacing: 8,
+            runSpacing: 8,
             children: [
               BrutalButton(
                 label: 'Details',
-                color: FinStackColors.surface,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 10,
@@ -487,7 +467,7 @@ class _InvestmentsPageState extends State<InvestmentsPage> {
         fit: BoxFit.scaleDown,
         alignment: Alignment.centerLeft,
         child: Text(
-          value == null ? '—' : inr(value),
+          value == null ? '—' : inrPaise(value * 100),
           style: FinStackType.amount.copyWith(
             fontSize: 14,
             color: color ?? FinStackColors.onSurface,

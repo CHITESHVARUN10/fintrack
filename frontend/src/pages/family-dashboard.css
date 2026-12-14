@@ -1,11 +1,4 @@
-.family-report { container: family-report / inline-size; }
-.family-report-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 23px; padding: clamp(20px,2.6vw,36px); background: #acd9bb; color: #171d19; border: 2px solid var(--border); box-shadow: 4px 4px var(--shadow); }
-.family-report-head h1 { font: 700 clamp(36px,4.2vw,62px)/1 var(--font-display); letter-spacing: -.06em; }
-.family-report-head p { margin-top: 9px; max-width: 45ch; font-size: 14px; line-height: 1.55; }
-.family-period-stamp { background: #faf7df; padding: 12px 16px; border: 2px solid #191918; box-shadow: 3px 3px #191918; }
-.family-period-stamp span { display: block; font: 600 12px var(--font-body); margin-bottom: 5px; }
-.family-period-stamp strong { font: 700 14px var(--font-mono); }
-.family-report .family-controls { padding: 0; }
+.family-report .family-controls { padding: 0; overflow: clip; }
 .family-period-bar,.family-dates,.family-breakdowns,.family-apply { padding: 14px clamp(12px,1.6vw,23px); }
 .family-period-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; background: var(--bg-warm); border-bottom: 1px solid var(--border); }
 .family-period-bar h2,.family-report .fw-card-title { font: 700 20px/1.2 var(--font-display); letter-spacing: -.04em; text-transform: none; }
@@ -22,22 +15,29 @@
 .family-apply { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-top: 1px solid var(--border-subtle); }
 .family-apply p { font-weight: 650; font-size: 13px; }
 .family-report .fw-btn { text-transform: none; letter-spacing: 0; }
-.family-report .fw-grid-4 { gap: 0; border: 2px solid var(--border); background: var(--bg-card); }
-.family-report .fw-kpi { padding: 16px; border: 0; border-right: 1px solid var(--border-subtle); box-shadow: none; }
-.family-report .fw-kpi:first-child { background: color-mix(in srgb,var(--bg-card) 65%,#ffdf44); }
-.family-report .fw-kpi__value { font: 700 clamp(22px,2.3vw,36px)/1.1 var(--font-display); font-variant-numeric: tabular-nums; letter-spacing: -.045em; }
-.family-report .fw-kpi__sub { font: 550 12px var(--font-body); }
 .family-report .fw-card-title { padding-bottom: 8px; }
-@container family-report (max-width: 750px) {
-  .family-dates,.family-report .fw-grid-4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .family-report .fw-kpi:nth-child(-n+2) { border-bottom: 1px solid var(--border-subtle); }
+@container finance (max-width: 750px) {
+  .family-dates { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .family-report .fw-grid-3,.family-report .fw-grid-2 { grid-template-columns: 1fr; }
 }
-@container family-report (max-width: 440px) {
-  .family-dates { gap: 10px 7px; }
-  .family-dates .fw-input { padding-inline: 5px; font-size: 12px; }
+@container finance (max-width: 440px) {
   .family-apply { flex-wrap: wrap; }
-  .family-report-head { gap: 16px; }
-  .family-period-stamp { width: 100%; }
-  .family-period-stamp strong { font-size: 12px; }
 }
+.family-report .family-controls[hidden] { display: none; }
+.family-report .finance-rail > span { overflow-wrap: anywhere; }
+.family-report .fw-chip, .family-presets button { border-radius: 6px; min-height: 36px; overflow-wrap: anywhere; }
+.family-report .fw-flow { gap: 20px; }
+.family-report .fw-card-title { font-size: 21px; font-weight: 800; }
+.family-report .fw-grid-3 .fw-card { border-top: 7px solid #ac94ec; }
+.family-report .fw-grid-3 .fw-card:first-child { border-top-color: #65bd92; }
+.family-report .fw-grid-3 .fw-card:last-child { border-top-color: #ff976f; }
+.family-report .fw-ranked > span { min-width: 0; overflow-wrap: anywhere; }
+@container finance (max-width: 550px) {
+  .family-report .fw-filterbar__actions { width: 100%; }
+  .family-report .fw-btn { flex: 1; padding-inline: 8px; }
+  .family-report .family-dates { grid-template-columns: 1fr; }
+  .family-report .family-dates .fw-input { font-size: 16px; }
+}
+.family-comparison { display: grid; gap: 15px; font-size: 14px; }
+.family-track { margin-top: 7px; border: 1.5px solid var(--border); border-radius: 4px; height: 17px; overflow: hidden; background: var(--bg-warm); }
+.family-track > div { height: 100%; }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../core/api_client.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../core/format.dart';
 import '../theme/finstack_theme.dart';
@@ -27,6 +28,7 @@ class IncomePage extends StatefulWidget {
 
 class _IncomePageState extends State<IncomePage> {
   List items = [];
+  String pattern = 'all';
   bool loading = true;
   String? error;
 
@@ -85,7 +87,10 @@ class _IncomePageState extends State<IncomePage> {
         initial: initial,
         onSaved: () {
           Navigator.pop(sheetContext);
-          if (mounted) load();
+          if (mounted) {
+            pattern = 'all';
+            load();
+          }
         },
       ),
     );
@@ -93,9 +98,18 @@ class _IncomePageState extends State<IncomePage> {
 
   @override
   Widget build(BuildContext context) {
-    final total = items.fold<double>(
-      0,
-      (sum, item) => sum + ((item['amount'] as num?) ?? 0),
+    final sources = items.whereType<Map>();
+    bool variable(Map source) => source['payPattern'] == 'variable';
+    int amount(Map source) => (((source['amount'] as num?) ?? 0) * 100).round();
+    final regular = sources
+        .where((item) => !variable(item))
+        .fold<int>(0, (sum, item) => sum + amount(item));
+    final estimates = sources
+        .where(variable)
+        .fold<int>(0, (sum, item) => sum + amount(item));
+    final visible = sources.where(
+      (source) =>
+          pattern == 'all' || variable(source) == (pattern == 'variable'),
     );
     return WorkspaceScaffold(
       title: 'Income',
@@ -107,23 +121,54 @@ class _IncomePageState extends State<IncomePage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
               children: [
-                const WorkspaceIntro(
-                  'Income sources',
-                  'Regular and variable sources with linked ledger payments.',
+                FinanceCover(
+                  label: 'Planned per month',
+                  value: inrPaise(regular + estimates),
+                  detail:
+                      '${sources.length} income ${sources.length == 1 ? 'source' : 'sources'}',
                   icon: Icons.south_west,
                   color: reportGreen,
+                  children: [
+                    FinanceRow(
+                      label: 'Regular',
+                      icon: Icons.event_repeat,
+                      amount: inrPaise(regular),
+                    ),
+                    FinanceRow(
+                      label: 'Variable',
+                      detail: 'Monthly estimates',
+                      icon: Icons.show_chart,
+                      amount: inrPaise(estimates),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-
-                WorkspaceTotal(label: 'Planned per month', value: inr(total)),
-                const SizedBox(height: 12),
-                if (items.isEmpty)
-                  const BrutalEmpty(
+                const SizedBox(height: 14),
+                if (items.isNotEmpty) ...[
+                  SegmentedButton<String>(
+                    showSelectedIcon: false,
+                    style: SegmentedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                    ),
+                    segments: const [
+                      ButtonSegment(value: 'all', label: Text('All')),
+                      ButtonSegment(value: 'regular', label: Text('Regular')),
+                      ButtonSegment(value: 'variable', label: Text('Variable')),
+                    ],
+                    selected: {pattern},
+                    onSelectionChanged: (values) =>
+                        setState(() => pattern = values.first),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                if (visible.isEmpty)
+                  BrutalEmpty(
                     icon: Icons.account_balance_wallet_outlined,
-                    message: 'No income sources yet. Tap Add to create one.',
+                    message: items.isEmpty
+                        ? 'No income sources yet. Tap Add to create one.'
+                        : 'No $pattern sources. Choose All to see every source.',
                   )
                 else
-                  for (final item in items)
+                  for (final item in visible)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 12),
                       child: WorkspaceScheduledCard(
@@ -133,7 +178,7 @@ class _IncomePageState extends State<IncomePage> {
                             item['payPattern'] == 'variable' &&
                                 (item['amount'] ?? 0) == 0
                             ? 'Varies'
-                            : inr((item['amount'] as num?) ?? 0),
+                            : inrPaise(amount(item)),
                         detail: item['payPattern'] == 'variable'
                             ? "${(item['amount'] ?? 0) == 0 ? 'Variable · as received' : 'Variable · monthly estimate'} · ${item['taxable'] == true ? 'Taxable' : 'Non-taxable'}"
                             : "Credits on day ${item['creditDate'] ?? 1} · ${item['taxable'] == true ? 'Taxable' : 'Non-taxable'}",
@@ -142,7 +187,8 @@ class _IncomePageState extends State<IncomePage> {
                         onDelete: () => remove(item),
                         footer: BrutalButton(
                           label: 'Transactions',
-                          color: FinStackColors.surface,
+                          icon: Icons.receipt_long_outlined,
+                          block: true,
                           onPressed: () => showFinanceTransactions(
                             context,
                             kind: 'income',

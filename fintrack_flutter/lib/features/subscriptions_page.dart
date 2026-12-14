@@ -4,9 +4,13 @@ import '../core/format.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/states.dart';
 import '../widgets/workspace.dart';
+import 'transactions_page.dart';
+
+String _planMoney(num rupees) => inrPaise((rupees * 100).round());
 
 const _subCategories = [
   'Entertainment',
@@ -45,6 +49,14 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
   bool suggLoading = false;
   String? error;
   String freq = 'monthly';
+  final search = TextEditingController();
+  String statusFilter = '';
+
+  @override
+  void dispose() {
+    search.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -186,22 +198,42 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
 
   @override
   Widget build(BuildContext context) {
-    final total = items.whereType<Map>().fold<num>(
+    final plans = items.whereType<Map>();
+    final active = plans.where(
+      (plan) => (plan['status'] ?? 'Active') == 'Active',
+    );
+    num cost(Iterable<Map> entries) => entries.fold<num>(
       0,
       (sum, item) => sum + ((item['amount'] as num?) ?? 0),
     );
     final cadence = freq == 'monthly' ? 'mo' : 'yr';
+    final query = search.text.trim().toLowerCase();
+    final visible = plans.where(
+      (plan) =>
+          (statusFilter.isEmpty ||
+              (plan['status'] ?? 'Active') == statusFilter) &&
+          [
+            'name',
+            'category',
+            'paymentMethod',
+          ].any((key) => '${plan[key] ?? ''}'.toLowerCase().contains(query)),
+    );
     return WorkspaceScaffold(
       title: 'Subscriptions',
       action: BrutalButton(label: '+ Add', onPressed: openForm),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
         children: [
-          const WorkspaceIntro(
-            'Billing records',
-            'Monthly and yearly subscriptions and their linked payments.',
+          FinanceCover(
+            label: 'Active $freq renewals',
+            value: loading || error != null
+                ? '—'
+                : '${_planMoney(cost(active))}/$cadence',
+            detail: loading || error != null
+                ? null
+                : '${active.length} active · ${plans.length} ${plans.length == 1 ? 'plan' : 'plans'} in total',
             icon: Icons.event_repeat,
-            color: ledgerLavender,
+            color: ledgerPeach,
           ),
           const SizedBox(height: 12),
           Row(
@@ -240,6 +272,50 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
             const SizedBox(height: 10),
             BrutalButton(label: 'Retry', onPressed: load),
           ] else ...[
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: search,
+                    onChanged: (_) => setState(() {}),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      labelText: 'Search plans',
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              tooltip: 'Clear search',
+                              icon: const Icon(Icons.close),
+                              onPressed: () => setState(search.clear),
+                            ),
+                    ),
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  tooltip: 'Filter by status',
+                  icon: Icon(
+                    statusFilter.isEmpty ? Icons.filter_list : Icons.filter_alt,
+                  ),
+                  initialValue: statusFilter,
+                  onSelected: (value) => setState(() => statusFilter = value),
+                  itemBuilder: (_) => [
+                    const PopupMenuItem(value: '', child: Text('All statuses')),
+                    for (final status in _subStatuses)
+                      PopupMenuItem(value: status, child: Text(status)),
+                  ],
+                ),
+              ],
+            ),
+            if (statusFilter.isNotEmpty)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: InputChip(
+                  label: Text(statusFilter),
+                  onDeleted: () => setState(() => statusFilter = ''),
+                ),
+              ),
+            const SizedBox(height: 12),
             if (suggLoading)
               const LinearProgressIndicator(
                 semanticsLabel: 'Checking suggestions',
@@ -265,21 +341,23 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
               ),
               const SizedBox(height: 12),
             ],
-            if (items.isEmpty) ...[
+            if (visible.isEmpty) ...[
               BrutalEmpty(
                 icon: Icons.event_repeat,
-                message: 'No $freq subscriptions. Tap Add to create one.',
+                message: items.isEmpty
+                    ? 'No $freq subscriptions. Tap Add to create one.'
+                    : 'No matching plans. Try clearing the filters.',
               ),
               const SizedBox(height: 12),
             ] else
-              for (final item in items.whereType<Map>())
+              for (final item in visible)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: _subscriptionCard(item, cadence),
                 ),
             WorkspaceTotal(
-              label: 'Total $freq',
-              value: '${inr(total)}/$cadence',
+              label: 'All $freq plans',
+              value: '${_planMoney(cost(plans))}/$cadence',
             ),
           ],
         ],
@@ -318,8 +396,8 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
             ],
           ),
           Text(
-            'Current: ${inr((current['amount'] as num?) ?? 0)}, day ${current['billingDate'] ?? '—'}'
-            '${proposed == null ? '' : ' → ${inr((proposed['amount'] as num?) ?? 0)}, day ${proposed['billingDate'] ?? '—'}'}',
+            'Current: ${_planMoney((current['amount'] as num?) ?? 0)}, day ${current['billingDate'] ?? '—'}'
+            '${proposed == null ? '' : ' → ${_planMoney((proposed['amount'] as num?) ?? 0)}, day ${proposed['billingDate'] ?? '—'}'}',
           ),
           Text(
             '${suggestion['matchedCount'] ?? 0} matching payments',
@@ -357,50 +435,50 @@ class _SubscriptionsPageState extends State<SubscriptionsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
-            spacing: 8,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 10,
             children: [
+              FinanceInitials(name: '${item['name'] ?? ''}'),
               Expanded(
-                child: Column(
-                  spacing: 4,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${item['name'] ?? ''}',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(
-                      '${inr((item['amount'] as num?) ?? 0)}/$cadence',
-                      style: FinStackType.amount,
-                    ),
-                    Text(
-                      'Billing day ${item['billingDate'] ?? 1} · ${item['paymentMethod'] ?? ''}',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
+                child: Text(
+                  '${item['name'] ?? ''}',
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
               ),
-              Column(
-                spacing: 5,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  BrutalTag(
-                    label: status,
-                    color: active
-                        ? FinStackColors.successContainer
-                        : FinStackColors.surfaceContainer,
-                    textColor: active
-                        ? FinStackColors.successInk
-                        : FinStackColors.onSurface,
-                  ),
-                  BrutalTag(
-                    label: '${item['category'] ?? 'Other'}',
-                    color: FinStackColors.surface,
-                  ),
-                ],
+              BrutalTag(
+                label: status,
+                color: active
+                    ? FinStackColors.successContainer
+                    : FinStackColors.surfaceContainer,
+                textColor: active
+                    ? FinStackColors.successInk
+                    : FinStackColors.onSurface,
               ),
             ],
           ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 6,
+            children: [
+              Text(
+                '${_planMoney((item['amount'] as num?) ?? 0)}/$cadence',
+                style: FinStackType.amount.copyWith(fontSize: 21),
+              ),
+              BrutalTag(
+                label: '${item['category'] ?? 'Other'}',
+                color: FinStackColors.surface,
+              ),
+            ],
+          ),
+          Text(
+            [
+              'Billing day ${item['billingDate'] ?? 1}',
+              if ('${item['paymentMethod'] ?? ''}'.isNotEmpty)
+                '${item['paymentMethod']}',
+            ].join(' · '),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const Divider(height: 1),
           Row(
             children: [
               Expanded(
@@ -646,9 +724,26 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    _txTitle(item),
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      alignment: Alignment.centerLeft,
+                    ),
+                    onPressed: id == null
+                        ? null
+                        : () => showActivityTransaction(
+                            context,
+                            id: '$id',
+                            onChanged: load,
+                          ),
+                    child: Text(
+                      _txTitle(item),
+                      style: const TextStyle(
+                        fontFamily: FinStackType.body,
+                        fontWeight: FontWeight.w800,
+                        decoration: TextDecoration.underline,
+                      ),
+                    ),
                   ),
                   if (date != null)
                     Text(dateLabel(date), style: FinStackType.caption),
@@ -656,7 +751,7 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
               ),
             ),
             Text(
-              inr(_txRupees(item)),
+              _planMoney(_txRupees(item)),
               style: FinStackType.amount.copyWith(fontSize: 14),
             ),
             if (canLink && id != null)
@@ -693,7 +788,7 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
     final status = '${data['status'] ?? 'Active'}';
     final active = status.toLowerCase() == 'active';
     return WorkspaceScaffold(
-      title: '${data['name'] ?? 'Subscription'}',
+      title: 'Subscription',
       action: data.isEmpty
           ? null
           : BrutalTag(
@@ -712,40 +807,61 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
           : ListView(
               padding: const EdgeInsets.fromLTRB(14, 14, 19, 24),
               children: [
-                LedgerHeading(
-                  title: '${data['name'] ?? 'Subscription'}',
-                  color: ledgerLavender,
+                FinanceCover(
+                  label: '${data['name'] ?? 'Subscription'}',
+                  value:
+                      "${_planMoney((data['amount'] as num?) ?? 0)}/${data['frequency'] == 'yearly' ? 'yr' : 'mo'}",
+                  color: ledgerPeach,
                   icon: Icons.event_repeat,
-                  period:
-                      '${inr((data['amount'] as num?) ?? 0)} · ${data['frequency'] ?? 'monthly'} · day ${data['billingDate'] ?? 1}',
-                  footer: Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 8,
-                      children: [
-                        Text(
-                          '${data['category'] ?? 'Other'} · ${data['paymentMethod'] ?? ''}'
-                          '\n${data['autoRenew'] == true ? 'Renews automatically.' : 'Manual renewal.'}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                        if ('${data['notes'] ?? ''}'.isNotEmpty)
-                          Text('${data['notes']}'),
-                        BrutalButton(
-                          label: 'Record payment',
-                          onPressed: openRecordPayment,
-                        ),
-                        BrutalButton(
-                          label: 'Change price',
-                          color: FinStackColors.surface,
-                          onPressed: openPriceChange,
-                        ),
-                      ],
+                  detail:
+                      "${data['category'] ?? 'Other'} · Billing day ${data['billingDate'] ?? 1}",
+                  children: [
+                    FinanceRow(
+                      label: 'Total paid',
+                      amount: _planMoney(totalPaid),
+                      detail:
+                          '${linked.length} linked ${linked.length == 1 ? 'payment' : 'payments'}',
+                      icon: Icons.receipt_long_outlined,
                     ),
-                  ),
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        spacing: 6,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            [
+                              if ('${data['paymentMethod'] ?? ''}'.isNotEmpty)
+                                '${data['paymentMethod']}',
+                              data['autoRenew'] == true
+                                  ? 'Automatic renewal'
+                                  : 'Manual renewal',
+                            ].join(' · '),
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                          if ('${data['notes'] ?? ''}'.isNotEmpty)
+                            Text('${data['notes']}'),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                WorkspaceTotal(label: 'Total paid', value: inr(totalPaid)),
+                const SizedBox(height: 14),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    BrutalButton(
+                      label: 'Record payment',
+                      onPressed: openRecordPayment,
+                    ),
+                    BrutalButton(
+                      label: 'Change price',
+                      color: FinStackColors.surface,
+                      onPressed: openPriceChange,
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 15),
                 const BrutalSectionTitle(
                   title: 'Linked payments',
@@ -790,7 +906,7 @@ class _SubscriptionDetailPageState extends State<_SubscriptionDetailPage> {
                             children: [
                               Expanded(
                                 child: Text(
-                                  inr((entry['amount'] as num?) ?? 0),
+                                  _planMoney((entry['amount'] as num?) ?? 0),
                                   style: FinStackType.amount.copyWith(
                                     fontSize: 14,
                                   ),

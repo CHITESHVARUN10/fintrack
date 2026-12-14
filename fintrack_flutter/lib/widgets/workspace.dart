@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/finstack_theme.dart';
 import 'brutal.dart';
+import 'finance_cover.dart';
 import 'ledger_heading.dart';
 
 class WorkspaceScaffold extends StatelessWidget {
@@ -163,6 +164,8 @@ class WorkspaceScheduledCard extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            FinanceInitials(name: title),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

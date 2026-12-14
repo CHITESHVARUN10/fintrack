@@ -1,9 +1,11 @@
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import './records.css'
 import { LedgerTableScroll } from '../components/ledger/LedgerShell'
 import { useConfirmation } from '../hooks/useConfirmation'
 import type { LedgerTransaction } from '../types/api'
 import { toApiError } from '../lib/apiError'
 import { useCallback, useEffect, useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { Link, useParams, useNavigate } from 'react-router-dom'
 import { Icon } from '../components/ui/Icon'
 import { formatCurrency, formatDate, formatDay } from '../lib/format'
 import type { Subscription, SubscriptionCategory, SubscriptionFrequency, SubscriptionStatus } from '../types'
@@ -13,7 +15,6 @@ import {
   PaymentsLoading,
   PaymentsModal,
   PaymentsNotice,
-  PaymentsPage,
 } from '../components/payments/PaymentsKit'
 
 const CATEGORIES: SubscriptionCategory[] = [
@@ -81,6 +82,7 @@ export function SubscriptionDetail() {
   // Linked transactions & suggestions
   const [linkedTxs, setLinkedTxs] = useState<LedgerTransaction[]>([])
   const [suggestions, setSuggestions] = useState<LedgerTransaction[]>([])
+  const [historyError, setHistoryError] = useState(false)
   const [totalPaidPaise, setTotalPaidPaise] = useState(0)
 
   // Modals
@@ -95,12 +97,13 @@ if (!id) return
     try {
       const [subRes, txRes] = await Promise.all([
         subscriptionService.get(id),
-        subscriptionService.getTransactions(id).catch(() => ({ linked: [], suggestions: [], totalPaidPaise: 0 })),
+        subscriptionService.getTransactions(id).catch(() => null),
       ])
       setSubscription(normalizeSubscription(subRes as unknown as Record<string, unknown>))
-      setLinkedTxs(txRes.linked || [])
-      setSuggestions(txRes.suggestions || [])
-      setTotalPaidPaise(txRes.totalPaidPaise || 0)
+      setHistoryError(!txRes)
+      setLinkedTxs(txRes?.linked || [])
+      setSuggestions(txRes?.suggestions || [])
+      setTotalPaidPaise(txRes?.totalPaidPaise || 0)
       setError(null)
     } catch (caught: unknown) { const err = toApiError(caught);
       setError(err?.response?.data?.error || 'Could not load subscription details.')
@@ -181,17 +184,22 @@ if (!id) return
 
   return (
     <>
-      <PaymentsPage
-        top={
-          <button type="button" className="pmt-back" onClick={() => navigate('/subscriptions')}>
-            <Icon name="arrow_back" className="text-sm" />
-            Back to subscriptions
-          </button>
-        }
-        title={subscription.name}
-        subtitle={`${subscription.category} · ${subscription.frequency === 'monthly' ? 'Monthly' : 'Yearly'} Plan · ${subscription.paymentMethod || 'Direct Payment'}`}
-        action={
-          <>
+      <div className="pmt-page finance-view records plan-detail">
+        <Link className="finance-link record-back" to="/subscriptions">← Back to subscriptions</Link>
+        <FinanceCover page="subscriptions" title={subscription.name}
+          detail={`${subscription.category} · ${subscription.frequency === 'monthly' ? 'Monthly' : 'Yearly'} plan · Started ${formatDate(subscription.startDate)}`}>
+          <div className="finance-metrics">
+            <FinanceMetric label="Subscription cost" value={formatCurrency(subscription.amount) + '/' + cadence}
+              note={`Due on the ${formatDay(subscription.billingDate)} of each ${cycleLabel}`} />
+            <FinanceMetric label="Total paid" value={historyError ? '—' : formatCurrency(totalPaidPaise / 100)}
+              note={historyError ? 'History unavailable' : `${linkedTxs.length} linked payments`} />
+            <FinanceMetric label="Renewal" value={subscription.autoRenew ? 'Automatic' : 'Manual'}
+              note={`Reminder ${subscription.renewalReminderDays} days before billing`} />
+            <FinanceMetric label="Payment method" value={subscription.paymentMethod || 'Direct payment'} />
+          </div>
+          <div className="finance-rail">
+            <span className={statusTagClass(subscription.status)}>{subscription.status}</span>
+            <div className="pmt-row plan-actions">
             <button
               type="button"
               className="pmt-btn"
@@ -228,90 +236,18 @@ if (!id) return
             >
               <Icon name="delete" className="text-base" />
             </button>
-          </>
-        }
-      >
+            </div>
+          </div>
+        </FinanceCover>
         {actionError && <PaymentsNotice tone="error">{actionError}</PaymentsNotice>}
         {actionMessage && <PaymentsNotice>{actionMessage}</PaymentsNotice>}
 
-        {/* 4-column KPI row — matches the prototype's cost / spent / status /
-            payment-method cards, fed by the live subscription payload. */}
-        <div className="pmt-grid-4">
-          <div className="pmt-card-yellow pmt-kpi">
-            <div className="pmt-card-top">
-              <span className="pmt-label">Subscription cost</span>
-              <span className="pmt-tag pmt-tag-yellow">{subscription.category}</span>
-            </div>
-            <div>
-              <div className="pmt-kpi-val">
-                {formatCurrency(subscription.amount)}
-                <span className="pmt-amount-unit">/{cadence}</span>
-              </div>
-              <div className="pmt-kpi-sub">
-                Due on {formatDay(subscription.billingDate)} of each {cycleLabel}
-              </div>
-            </div>
-          </div>
-
-          <div className="pmt-card pmt-kpi">
-            <span className="pmt-label" style={{ color: 'var(--text-secondary)' }}>
-              Total spent to date
-            </span>
-            <div>
-              <div className="pmt-kpi-val">{formatCurrency(totalPaidPaise / 100)}</div>
-              <div className="pmt-kpi-sub">
-                Across {linkedTxs.length} linked billing cycle(s)
-              </div>
-            </div>
-          </div>
-
-          <div className="pmt-card pmt-kpi">
-            <div className="pmt-card-top">
-              <span className="pmt-label" style={{ color: 'var(--text-secondary)' }}>Status</span>
-              <span className={statusTagClass(subscription.status)}>{subscription.status}</span>
-            </div>
-            <div>
-              <div className="pmt-kpi-heading">
-                Auto-Renew: {subscription.autoRenew ? 'ON' : 'OFF'}
-              </div>
-              <div className="pmt-kpi-sub">
-                Reminder: {subscription.renewalReminderDays} days before due date
-              </div>
-            </div>
-          </div>
-
-          <div className="pmt-card pmt-kpi">
-            <span className="pmt-label" style={{ color: 'var(--text-secondary)' }}>
-              Payment method
-            </span>
-            <div>
-              <div className="pmt-kpi-heading break-all-safe">
-                {subscription.paymentMethod || '—'}
-              </div>
-              <div className="pmt-kpi-sub">
-                Started: {formatDate(subscription.startDate) || '—'}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Linked transactions & payment history */}
+        {historyError ? (
+          <PaymentsNotice tone="error">Payment history is unavailable. <button className="pmt-btn pmt-btn-sm" onClick={loadData}>Retry</button></PaymentsNotice>
+        ) : (
         <section className="pmt-table-card">
           <div className="pmt-table-head">
-            <div style={{ minWidth: 0 }}>
-              <h2 className="pmt-table-title">Linked transactions &amp; payment history</h2>
-              <p className="pmt-sub">
-                Transactions linked to this subscription ({linkedTxs.length} {linkedTxs.length === 1 ? 'record' : 'records'} · Total Paid:{' '}
-                {formatCurrency(totalPaidPaise / 100)})
-              </p>
-            </div>
-            <button
-              type="button"
-              className="pmt-btn pmt-btn-sm"
-              onClick={() => setRecordPaymentOpen(true)}
-            >
-              + Link / Record Payment
-            </button>
+            <h2>Payment history</h2>
           </div>
 
           {suggestions.length > 0 && (
@@ -358,7 +294,7 @@ if (!id) return
                 {linkedTxs.length === 0 ? (
                   <tr>
                     <td className="pmt-empty-cell" colSpan={7}>
-                      No transactions currently linked. Click “Link / Record Payment” or link
+                      No transactions currently linked. Choose “Record / Link Payment” or link
                       transactions from the Transactions page to build billing history here.
                     </td>
                   </tr>
@@ -369,17 +305,17 @@ if (!id) return
                       typeof t.createdBy === 'object' && t.createdBy ? t.createdBy.name : '—'
                     return (
                       <tr key={t._id}>
-                        <td className="pmt-num">{formatDate(t.occurredAt)}</td>
-                        <td className="pmt-num">{formatCurrency(amt)}</td>
-                        <td>
+                        <td data-label="Date" className="pmt-num">{formatDate(t.occurredAt)}</td>
+                        <td data-label="Amount paid" className="pmt-num"><Link className="finance-link" to={`/transactions?highlight=${t._id}`}>{formatCurrency(amt)} ↗</Link></td>
+                        <td data-label="Method">
                           <span className="pmt-tag pmt-tag-warm">{t.mode}</span>
                         </td>
-                        <td>
+                        <td data-label="Merchant">
                           <strong>{t.recipient?.name || t.productName || '—'}</strong>
                         </td>
-                        <td>{madeBy}</td>
-                        <td className="pmt-muted">{t.notes || t.utr || '—'}</td>
-                        <td className="pmt-cell-right">
+                        <td data-label="Made by">{madeBy}</td>
+                        <td data-label="Reference / notes" className="pmt-muted">{t.notes || t.utr || '—'}</td>
+                        <td data-label="Action" className="pmt-cell-right">
                           <button
                             type="button"
                             className="pmt-btn pmt-btn-white pmt-btn-sm"
@@ -397,12 +333,13 @@ if (!id) return
             </table>
           </LedgerTableScroll>
         </section>
+        )}
 
         {Boolean(subscription.priceHistory?.length) && (
           <section className="pmt-card pmt-stack">
             <h2 className="pmt-card-title">Price history</h2>
             {subscription.priceHistory?.slice().reverse().map((price) => (
-              <div key={price.effectiveFrom} className="pmt-row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div key={price.effectiveFrom} className="pmt-row plan-change">
                 <time dateTime={price.effectiveFrom.slice(0, 10)}>{price.effectiveFrom.slice(0, 10).split('-').reverse().join('/')}</time>
                 <span>{price.source === 'payment' ? 'Detected from a payment' : price.source === 'manual' ? 'Updated manually' : 'Starting price'}</span>
                 <strong>{formatCurrency(price.amount)}</strong>
@@ -419,7 +356,7 @@ if (!id) return
             <p className="pmt-tiny" style={{ whiteSpace: 'pre-wrap' }}>{subscription.notes}</p>
           </section>
         )}
-      </PaymentsPage>
+      </div>
 
       <RecordSubscriptionPaymentModal
         open={recordPaymentOpen}

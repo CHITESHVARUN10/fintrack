@@ -21,12 +21,14 @@ class BrutalLoading extends StatelessWidget {
             color: FinStackColors.brandYellow,
           ),
           const SizedBox(width: 8),
-          Text(
-            label.toUpperCase(),
-            style: const TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 0.8,
+          Flexible(
+            child: Text(
+              label.toUpperCase(),
+              style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.8,
+              ),
             ),
           ),
           const SizedBox(width: 10),

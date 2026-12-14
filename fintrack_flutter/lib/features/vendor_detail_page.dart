@@ -5,6 +5,7 @@ import '../core/format.dart';
 import '../core/vendor_name.dart';
 import '../theme/finstack_theme.dart';
 import '../widgets/brutal.dart';
+import '../widgets/finance_cover.dart';
 import '../widgets/ledger_heading.dart';
 import '../widgets/confirm_action.dart';
 import '../widgets/spending_trend.dart' show spendingDelta;
@@ -506,37 +507,26 @@ class _VendorDetailPageState extends State<VendorDetailPage> {
   Widget _payments() => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        '$count transactions · ${inrPaise((summary?['totalPaise'] as num?) ?? 0)} spent',
-        style: Theme.of(context).textTheme.titleMedium,
-      ),
-      const SizedBox(height: 8),
       if (transactions.isEmpty)
         const BrutalEmpty(
           message: 'No transactions are linked to this vendor yet.',
         ),
       for (final row in transactions) ...[
         BrutalCard(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: EdgeInsets.zero,
           shadow: 2,
-          child: ListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(
-              '${row['productName'] ?? row['category'] ?? 'Transaction'}',
-            ),
-            subtitle: Text(
-              [
-                if (DateTime.tryParse('${row['occurredAt'] ?? ''}')
-                    case final date?)
-                  dateLabel(date.toLocal()),
-                transactionModeLabel(row['mode']),
-                if (row['isOffset'] == true) 'Offset',
-              ].join(' · '),
-            ),
-            trailing: Text(
-              "${row['type'] == 'INCOME' ? '+' : ''}${inrPaise((row['amountPaise'] as num?) ?? 0)}",
-              style: FinStackType.amount,
-            ),
+          child: FinanceRow(
+            icon: Icons.receipt_long_outlined,
+            label: '${row['productName'] ?? row['category'] ?? 'Transaction'}',
+            detail: [
+              if (DateTime.tryParse('${row['occurredAt'] ?? ''}')
+                  case final date?)
+                dateLabel(date.toLocal()),
+              transactionModeLabel(row['mode']),
+              if (row['isOffset'] == true) 'Offset',
+            ].join(' · '),
+            amount:
+                "${row['type'] == 'INCOME' ? '+' : ''}${inrPaise((row['amountPaise'] as num?) ?? 0)}",
             onTap: () => showActivityTransaction(
               context,
               id: '${row['_id']}',
@@ -557,7 +547,7 @@ class _VendorDetailPageState extends State<VendorDetailPage> {
 
   @override
   Widget build(BuildContext context) => WorkspaceScaffold(
-    title: 'Vendor details',
+    title: 'Vendor',
     action: BrutalButton(
       label: 'Edit',
       icon: Icons.edit_outlined,
@@ -573,17 +563,29 @@ class _VendorDetailPageState extends State<VendorDetailPage> {
               physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
               children: [
-                LedgerHeading(
-                  title: vendorName(vendor),
+                FinanceCover(
+                  label: vendorName(vendor),
+                  value: inrPaise((summary?['totalPaise'] as num?) ?? 0),
+                  detail:
+                      'Total spent · $count ${count == 1 ? 'transaction' : 'transactions'}',
                   icon: Icons.storefront_outlined,
-                  color: ledgerPeach,
+                  color: reportGreen,
                 ),
                 const SizedBox(height: 12),
                 SegmentedButton<int>(
+                  style: SegmentedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                  ),
                   segments: const [
                     ButtonSegment(value: 0, label: Text('Overview')),
                     ButtonSegment(value: 1, label: Text('Products')),
-                    ButtonSegment(value: 2, label: Text('Transactions')),
+                    ButtonSegment(
+                      value: 2,
+                      label: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Transactions'),
+                      ),
+                    ),
                   ],
                   selected: {tab},
                   showSelectedIcon: false,

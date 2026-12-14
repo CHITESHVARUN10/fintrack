@@ -1,13 +1,16 @@
+import { FinanceCover } from '../components/ledger/FinanceCover'
+import './records.css'
+import './money.css'
 import type { ImportResult } from '../types/api'
 import { formatCurrency, indiaDateKey } from '../lib/format'
 import { toApiError } from '../lib/apiError'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { importService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 import { Icon } from '../components/ui/Icon'
 import { useAuth } from '../context/AuthContext'
-import { LedgerTableScroll, LedgerEmpty, LedgerNotice, LedgerOverlay, LedgerPage } from '../components/ledger/LedgerShell'
+import { LedgerEmpty, LedgerNotice, LedgerOverlay } from '../components/ledger/LedgerShell'
 
 type HistoryItem = { batchId: string; fileName?: string; source: string; total: number; created: number; reconciled: number; pendingReview: number; deduped: number; failed: number; status: string; createdAt: string; createdBy?: { name: string; email: string } }
 
@@ -49,14 +52,36 @@ export function ImportPage() {
   const [busy, setBusy] = useState<'bank' | 'shot' | null>(null)
   const [success, setSuccess] = useState<{ msg: string; from?: string; to?: string; partial?: boolean } | null>(null)
 
+  const [historyState, setHistoryState] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [source, setSource] = useState('all')
+  const request = useRef(0)
   function loadHistory() {
-    apiClient.get('/imports/history').then((r) => setHistory(r.data.batches || [])).catch(() => {})
+    const version = ++request.current
+    return apiClient.get<{ batches: HistoryItem[] }>('/imports/history').then(response => {
+      if (version !== request.current) return
+      if (!Array.isArray(response.data.batches)) throw new Error('Missing import history')
+      setHistory(response.data.batches)
+      setHistoryState('ready')
+    }).catch(() => {
+      if (version === request.current) setHistoryState('error')
+    })
   }
-  useEffect(() => { loadHistory() }, [])
+  useEffect(() => { if (!hasNoFamily) void loadHistory() }, [hasNoFamily])
+  const recent = history.filter(batch => source === 'all' || batch.source === source)
+
+  function selectedFile(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    if (file && file.size > 15 * 1024 * 1024) {
+      setErr('Choose a file up to 15 MB.')
+      input.value = ''
+      return
+    }
+    return file
+  }
 
   async function onBank(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]; if (!f) return
-    setErr(null); setBankResult(null); setBusy('bank')
+    const f = selectedFile(e.currentTarget); if (!f) return
+    setSource('all'); setErr(null); setBankResult(null); setBusy('bank')
     try {
       const r = { ...await importService.bank(f), fileName: f.name }
       setBankResult(r)
@@ -73,8 +98,8 @@ export function ImportPage() {
   }
 
   async function onShot(e: React.ChangeEvent<HTMLInputElement>) {
-    const f = e.target.files?.[0]; if (!f) return
-    setErr(null); setShotResult(null); setBusy('shot')
+    const f = selectedFile(e.currentTarget); if (!f) return
+    setSource('all'); setErr(null); setShotResult(null); setBusy('shot')
     try {
       const r = { ...await importService.screenshot(f), fileName: f.name }
       setShotResult(r)
@@ -87,10 +112,13 @@ export function ImportPage() {
   }
 
   return (
-    <LedgerPage
-      title="Import"
-      subtitle="Upload bank statements (CSV/XLSX) or UPI screenshots. Re-uploads are deduplicated."
-    >
+    <div className="finance-view led-page records import-view">
+      <FinanceCover page="imports" title="Import transactions" detail="Add a bank statement or a UPI screenshot to your ledger.">
+        <div className="finance-rail">
+          <span>Up to 15 MB per file · FinStack checks for duplicates.</span>
+          <Link to="/transactions">View transactions →</Link>
+        </div>
+      </FinanceCover>
       {hasNoFamily && (
         <div className="led-banner">
           <div className="led-row" style={{ minWidth: 0 }}>
@@ -107,16 +135,16 @@ export function ImportPage() {
         </LedgerNotice>
       )}
 
-      <div className="led-grid-2">
+      <div className="upload-options">
         <div className="led-card led-upload-card">
           <div>
-            <div className="led-upload-title"><Icon name="description" /> Bank Statement</div>
+            <h2><Icon name="description" /> Bank statement</h2>
             <p className="led-page-sub" style={{ marginTop: 8 }}>
-              CSV or Excel (.xlsx). Header row must contain date, description, amount (Kotak-style: “Transaction Date”, “Description”, “Amount”, “Dr / Cr”).
+              Choose a CSV or Excel file with date, description and amount columns. Include Dr / Cr if your bank uses it.
             </p>
           </div>
           <div>
-            <label className={`led-file-btn${busy === 'bank' || hasNoFamily ? ' led-file-btn-disabled' : ''}`}>
+            <label className={`led-file-btn${busy || hasNoFamily ? ' led-file-btn-disabled' : ''}`}>
               {hasNoFamily ? 'Create a family first' : busy === 'bank' ? 'Importing…' : 'Choose File'}
               <input
                 type="file"
@@ -143,13 +171,13 @@ export function ImportPage() {
 
         <div className="led-card led-upload-card">
           <div>
-            <div className="led-upload-title"><Icon name="image" /> UPI Screenshot</div>
+            <h2><Icon name="image" /> UPI screenshot</h2>
             <p className="led-page-sub" style={{ marginTop: 8 }}>
-              Upload a payment screenshot; Gemini extracts amount/date/UPI.
+              Choose a payment screenshot. Gemini reads the amount, date and UPI details from the image.
             </p>
           </div>
           <div>
-            <label className={`led-file-btn led-file-btn-white${busy === 'shot' || hasNoFamily ? ' led-file-btn-disabled' : ''}`}>
+            <label className={`led-file-btn led-file-btn-white${busy || hasNoFamily ? ' led-file-btn-disabled' : ''}`}>
               {hasNoFamily ? 'Create a family first' : busy === 'shot' ? 'Extracting…' : 'Choose Image'}
               <input
                 type="file"
@@ -171,44 +199,34 @@ export function ImportPage() {
         </div>
       </div>
 
-      <div className="led-stack">
-        <h2 className="led-h3"><Icon name="history" /> Import History</h2>
-        {history.length === 0 ? (
-          <LedgerEmpty title="No imports yet">Upload a statement above to see the history here.</LedgerEmpty>
-        ) : (
-          <div className="led-table-card">
-            <LedgerTableScroll label="Import history">
-              <table className="led-table compact">
-                <thead>
-                  <tr>
-                    <th>Date</th>
-                    <th>File</th>
-                    <th>Source</th>
-                    <th>Rows</th>
-                    <th>Result</th>
-                    <th>By</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {history.map((h) => (
-                    <tr key={h.batchId}>
-                      <td className="led-mono led-nowrap" style={{ fontSize: 12 }}>{new Date(h.createdAt).toLocaleString('en-IN')}</td>
-                      <td className="led-mono led-strong" style={{ maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{h.fileName || h.batchId.slice(0, 8)}</td>
-                      <td>{h.source === 'BANK_STATEMENT' ? 'Bank' : 'Screenshot'}</td>
-                      <td className="led-num">{h.total}</td>
-                      <td>
-                        <span className={statusClass(h.status)}>{h.status}</span>
-                        <span className="led-mono" style={{ marginLeft: 6, fontSize: 11.5, color: 'var(--text-secondary)' }}>+{h.created} new • {h.deduped} dup</span>
-                      </td>
-                      <td style={{ fontSize: 12 }}>{h.createdBy?.name || '—'}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </LedgerTableScroll>
+      {!hasNoFamily && <section className="finance-panel import-log">
+        <div className="finance-split">
+          <h2>Recent imports</h2>
+          <div className="finance-choice" role="group" aria-label="Import source">
+            {Object.entries({ all: 'All', BANK_STATEMENT: 'Bank', SCREENSHOT: 'Screenshots' }).map(([key, label]) =>
+              <button key={key} aria-pressed={source === key} onClick={() => setSource(key)}>{label}</button>
+            )}
           </div>
-        )}
-      </div>
+        </div>
+        {historyState === 'loading' ? <p role="status">Loading history…</p>
+          : historyState === 'error' ? <LedgerNotice tone="error">Could not load history. <button className="finance-link" onClick={loadHistory}>Retry</button></LedgerNotice>
+          : recent.length === 0 ? <LedgerEmpty title={history.length ? 'No matching imports' : 'No imports yet'}>
+            {history.length ? 'Choose All to see recent uploads.' : 'Your files will appear here after you import them.'}
+          </LedgerEmpty> : recent.map(h => (
+            <details key={h.batchId}>
+              <summary>
+                <span>
+                  <strong>{h.fileName || h.batchId.slice(0, 8)}</strong>
+                  <small>{h.source === 'BANK_STATEMENT' ? 'Bank' : 'Screenshot'} · {new Date(h.createdAt).toLocaleString('en-IN')} · {h.createdBy?.name || '—'}</small>
+                </span>
+                <span>{h.total} {h.total === 1 ? 'row' : 'rows'} · {h.created} new · {h.deduped} duplicates</span>
+                <span className={statusClass(h.status)}>{h.status}</span>
+                <Icon name="expand_more" />
+              </summary>
+              <p>{h.reconciled} reconciled · {h.pendingReview} pending review · {h.failed} failed</p>
+            </details>
+          ))}
+      </section>}
 
       <SuccessOverlay
         show={!!success}
@@ -223,6 +241,6 @@ export function ImportPage() {
           setSuccess(null)
         }}
       />
-    </LedgerPage>
+    </div>
   )
 }

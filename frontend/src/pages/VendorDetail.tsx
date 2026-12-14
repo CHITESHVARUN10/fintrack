@@ -1,13 +1,15 @@
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import './records.css'
 import { formatCurrency } from '../lib/format'
 import { useConfirmation } from '../hooks/useConfirmation'
 import type { ApiMember, LedgerTransaction, LineItem, Vendor, VendorSummary } from '../types/api'
 import { toApiError } from '../lib/apiError'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { apiClient } from '../services/apiClient'
 import { familyService } from '../services/api'
 import { compactINR } from '../components/charts/chartTheme'
-import { LedgerTableScroll, LedgerEmpty, LedgerLoading, LedgerNotice, LedgerPage } from '../components/ledger/LedgerShell'
+import { LedgerTableScroll, LedgerEmpty, LedgerLoading, LedgerNotice } from '../components/ledger/LedgerShell'
 
 type Tx = { _id:string; amountPaise:number; category?:string; subcategory?:string; productName?:string; lineItems?: LineItem[]; occurredAt:string; type:string; mode:string; recipient?:{name?:string}; status:string; createdBy?: LedgerTransaction['createdBy'] }
 
@@ -251,7 +253,12 @@ export function VendorDetail(){
   }
   useEffect(()=> { fetchMembers() }, [])
 
-  const load = useCallback(async () => {
+  const latest = useRef(0)
+  const [loadError, setLoadError] = useState(false)
+  const load = useCallback(() => Promise.resolve().then(async () => {
+    const request = ++latest.current
+    setLoadError(false)
+    setLoading(true)
     try{
       const params: Record<string, string | number> = { limit, skip: page*limit }
       if(from) params.from=from
@@ -259,6 +266,7 @@ export function VendorDetail(){
       if(memberId) params.memberId=memberId
       if(filterCat) params.category=filterCat
       const r = await apiClient.get<VendorSummary & { vendor: Vendor; transactions: Tx[] }>(`/vendors/${id}/transactions`, { params })
+      if (request !== latest.current) return
       setVendor(r.data.vendor); setTxs(r.data.transactions||[]); setSummary({ totalPaise: r.data.totalPaise, byCategory: r.data.byCategory, bySubcategory: r.data.bySubcategory, byProduct: r.data.byProduct, byMember: r.data.byMember, monthlyBuckets: r.data.monthlyBuckets, count: r.data.count })
       // init edit fields on first load
       if(!editMode){
@@ -272,8 +280,10 @@ export function VendorDetail(){
         setECats(r.data.vendor.offerings?.map((o)=> o.category) || (r.data.vendor.primaryCategory?[r.data.vendor.primaryCategory]:[]))
         setNewProdCat(r.data.vendor.primaryCategory||'Food')
       }
-    } finally { setLoading(false) }
-  }, [id, page, from, to, memberId, filterCat, editMode])
+    } catch {
+      if (request === latest.current) setLoadError(true)
+    } finally { if (request === latest.current) setLoading(false) }
+  }), [id, page, from, to, memberId, filterCat, editMode])
   useEffect(()=>{ load() }, [load])
 
   async function saveCat(txId:string){
@@ -340,30 +350,60 @@ export function VendorDetail(){
         .filter((entry) => entry.value > 0)
         .sort((a, b) => b.value - a.value)
     : []
+  const categories = [...new Set([...ALL_CATS, ...eCats, ...(vendor?.products ?? []).map(product => product.category), ...byCategoryData.map(entry => entry.name)])]
   const monthlyData = summary?.monthlyBuckets || []
   const totalPages = Math.max(1, Math.ceil((summary?.count || 0) / limit))
   const offersText = (vendor?.offerings || []).map((o)=> `${o.category}×${o.hits}${o.subcategories?.length? ` (${o.subcategories.join(', ')})`:''}`).join(' · ') || vendor?.primaryCategory || '—'
-  const sellsText = (vendor?.products || []).length
-    ? (vendor?.products || []).map((p)=> `${p.name}${p.typicalAmountPaise ? ` ${money(p.typicalAmountPaise)}` : ''} · ${p.category}${p.subcategory ? `/${p.subcategory}` : ''} ×${p.hits}`).join(' | ')
-    : 'No products configured yet'
   const creatorRaw = vendor?.createdBy as unknown
   const creatorLabel = typeof creatorRaw === 'string'
     ? members.find(member => member.id === creatorRaw)?.name
     : (creatorRaw as { name?: string } | undefined)?.name
 
   return (
-    <LedgerPage
-      title={vendor?.label || 'Vendor'}
-      subtitle={vendor ? (
-        <span className="led-mono">
-          {vendor.vendorKey} · {vendor.upiId || 'no UPI'} · default {vendor.primaryCategory || vendor.category || 'Other'} · {vendor.contact?.preferredMode || 'no mode'}
-        </span>
-      ) : 'Loading vendor…'}
-      top={<button onClick={()=> nav('/vendors')} className="led-btn led-btn-white led-btn-sm">← Back to Vendors</button>}
-    >
+    <div className="led-page finance-view records vendor-profile">
+      <button onClick={()=> nav('/vendors')} className="finance-link record-back">← Back to vendors</button>
+      <FinanceCover page="vendors" title={vendor?.label || 'Vendor'}
+        detail={vendor ? [vendor.primaryCategory || vendor.category || 'Other', vendor.contact?.preferredMode, vendor.upiId, vendor.vendorKey].filter(Boolean).join(' · ') : 'Vendor profile'}>
+        {!loadError && summary && (
+          <div className="finance-metrics">
+            <FinanceMetric label="Total spend" value={money(summary.totalPaise)} note="Expenses only" />
+            <FinanceMetric label="Transactions" value={summary.count} note={`${txs.length} on page ${page + 1}`} />
+            <FinanceMetric label="Avg per transaction" value={money(summary.count ? Math.round(summary.totalPaise / summary.count) : 0)} />
+            <FinanceMetric label="Members" value={summary.byMember?.length || '—'} note={summary.byMember?.map(m => <span className="member-spend" key={m.name}>{m.name} {money(Math.round(m.spend * 100))} ×{m.count}</span>)} />
+          </div>
+        )}
+        <div className="finance-rail">
+        <div className="led-filter-row">
+          <label className="led-field led-w-150">From
+            <input type="date" value={from} onChange={e=> {setFrom(e.target.value); setPage(0)}} className="led-input led-mono" />
+          </label>
+          <label className="led-field led-w-150">To
+            <input type="date" value={to} onChange={e=> {setTo(e.target.value); setPage(0)}} className="led-input led-mono" />
+          </label>
+          <label className="led-field led-w-155">Member
+            <select value={memberId} onChange={e=> {setMemberId(e.target.value); setPage(0)}} className="led-select">
+              <option value="">All members</option>
+              {members.map((m)=> <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+          <label className="led-field led-w-145">Category
+            <select value={filterCat} onChange={e=> {setFilterCat(e.target.value); setPage(0)}} className="led-select">
+              <option value="">All</option>
+              {categories.map(c=> <option key={c} value={c}>{c}</option>)}
+            </select>
+          </label>
+          <button
+            onClick={()=> {setFrom(''); setTo(''); setMemberId(''); setFilterCat(''); setPage(0)}}
+            className="led-btn led-btn-white led-btn-sm"
+          >
+            Clear
+          </button>
+        </div>
+        </div>
+      </FinanceCover>
+      {loadError && <LedgerNotice tone="error">Could not load vendor activity. <button className="led-btn led-btn-sm" onClick={load}>Retry</button></LedgerNotice>}
       {notice && (
         <LedgerNotice tone="yellow">
-          <span className="led-notice-mark">✓</span>
           <span>{notice}</span>
         </LedgerNotice>
       )}
@@ -372,17 +412,12 @@ export function VendorDetail(){
         <section className="led-card led-stack">
           {!editMode ? (
             <>
-              <div className="led-vendor-top">
-                <div className="led-vendor-meta">
-                  <strong className="led-vendor-name">{vendor.label}</strong>
-                  <span className="led-tag led-tag-warm">{vendor.vendorKey}</span>
-                  {vendor.upiId && <span className="led-tag led-tag-cased">{vendor.upiId}</span>}
-                  {vendor.contact?.preferredMode && <span className="led-tag">{vendor.contact.preferredMode}</span>}
-                </div>
-                <span className="led-tag led-tag-yellow">{vendor.primaryCategory || vendor.category || 'Other'}</span>
+              <div className="finance-split">
+                <h2>Vendor profile</h2>
+                <button onClick={()=> setEditMode(true)} className="led-btn led-btn-sm">Edit vendor</button>
               </div>
               <div className="led-vendor-sells">Offers: <strong>{offersText}</strong></div>
-              <div className="led-vendor-sells">Sells: <strong>{sellsText}</strong></div>
+
               {vendor.description && <div className="led-tiny">{vendor.description}</div>}
               {(vendor.aliases || []).length > 0 && <div className="led-tiny">Aliases: {vendor.aliases?.join(', ')}</div>}
               {(vendor.contact?.phone || vendor.contact?.address) && (
@@ -394,9 +429,6 @@ export function VendorDetail(){
               <div className="led-hits">
                 Hits {vendor.hits} · Last seen {vendor.lastSeen ? new Date(vendor.lastSeen).toLocaleString('en-IN') : '—'}
                 {creatorLabel ? ` · by ${creatorLabel}` : ''}
-              </div>
-              <div className="led-row">
-                <button onClick={()=> setEditMode(true)} className="led-btn led-btn-sm">Edit Vendor</button>
               </div>
             </>
           ) : (
@@ -431,7 +463,7 @@ export function VendorDetail(){
               <div className="led-field">
                 <span className="led-label">Categories (what this vendor offers)</span>
                 <div className="led-chips">
-                  {ALL_CATS.filter(c=> c!=='Other').map(c=> (
+                  {categories.filter(c=> c!=='Other').map(c=> (
                     <button
                       type="button"
                       key={c}
@@ -472,9 +504,9 @@ export function VendorDetail(){
       {vendor && (
         <section className="led-card led-stack">
           <div>
-            <h2 className="led-h2">What this vendor sells — products (free form)</h2>
+            <h2 className="led-h2">Products</h2>
             <p className="led-page-sub" style={{ marginTop: 3 }}>
-              Add products with typical amount to enable amount → product suggestions, e.g. 40 → paneer. Keep category as transaction category.
+              Save a typical price so FinStack can suggest a product when the amount matches.
             </p>
           </div>
           <div className="led-chips">
@@ -484,7 +516,7 @@ export function VendorDetail(){
               <span key={p._id} className="led-pill">
                 <span>{p.name}</span>
                 <span className="led-muted">{p.category}{p.subcategory ? `/${p.subcategory}` : ''}</span>
-                {p.typicalAmountPaise ? <span className="led-tag led-tag-yellow">₹{(p.typicalAmountPaise/100).toFixed(0)}</span> : null}
+                {p.typicalAmountPaise ? <span className="led-tag led-tag-yellow">{money(p.typicalAmountPaise)}</span> : null}
                 <span className="led-tiny">×{p.hits}</span>
                 <button type="button" onClick={()=> delProduct(p._id)} disabled={prodBusy} aria-label={`Remove ${p.name}`}>×</button>
               </span>
@@ -496,7 +528,7 @@ export function VendorDetail(){
             </label>
             <label className="led-field">Category
               <select value={newProdCat} onChange={e=> setNewProdCat(e.target.value)} className="led-select">
-                {ALL_CATS.map(c=> <option key={c} value={c}>{c}</option>)}
+                {categories.map(c=> <option key={c} value={c}>{c}</option>)}
               </select>
             </label>
             <label className="led-field">Subcategory
@@ -510,38 +542,7 @@ export function VendorDetail(){
         </section>
       )}
 
-      {summary && (
-        <div className="led-grid-4">
-          <div className="led-card-yellow led-kpi">
-            <span className="led-label">Transactions</span>
-            <div>
-              <div className="led-kpi-val">{summary.count}</div>
-              <div className="led-kpi-sub">{txs.length} on page</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Total spend</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.totalPaise)}</div>
-              <div className="led-kpi-sub">EXPENSE only</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Avg per txn</span>
-            <div className="led-kpi-val">{money(summary.count ? Math.round(summary.totalPaise / summary.count) : 0)}</div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>By member</span>
-            <div className="led-mono" style={{ fontSize: 12, fontWeight: 700, lineHeight: 1.55 }}>
-              {summary.byMember?.length
-                ? summary.byMember.map((m)=>(<div key={m.name}>{m.name} {money(Math.round(m.spend * 100))} ×{m.count}</div>))
-                : '—'}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {summary && (
+      {!loadError && summary && (
         <div className="led-grid-3">
           <div className="led-card led-chart-panel">
             <SpendTrend data={monthlyData} />
@@ -555,37 +556,8 @@ export function VendorDetail(){
         </div>
       )}
 
-      <div className="led-card-sm led-row-between">
-        <div className="led-filter-row">
-          <label className="led-field led-w-150">From
-            <input type="date" value={from} onChange={e=> {setFrom(e.target.value); setPage(0)}} className="led-input led-mono" />
-          </label>
-          <label className="led-field led-w-150">To
-            <input type="date" value={to} onChange={e=> {setTo(e.target.value); setPage(0)}} className="led-input led-mono" />
-          </label>
-          <label className="led-field led-w-155">Member
-            <select value={memberId} onChange={e=> {setMemberId(e.target.value); setPage(0)}} className="led-select">
-              <option value="">All members</option>
-              {members.map((m)=> <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </label>
-          <label className="led-field led-w-145">Category
-            <select value={filterCat} onChange={e=> {setFilterCat(e.target.value); setPage(0)}} className="led-select">
-              <option value="">All</option>
-              {ALL_CATS.map(c=> <option key={c} value={c}>{c}</option>)}
-            </select>
-          </label>
-          <button
-            onClick={()=> {setFrom(''); setTo(''); setMemberId(''); setFilterCat(''); setPage(0)}}
-            className="led-btn led-btn-white led-btn-sm"
-          >
-            Clear
-          </button>
-        </div>
-        <span className="led-filter-meta">{summary?.count || 0} total · page {page + 1}</span>
-      </div>
-
-      {loading ? <LedgerLoading rows={4} /> : txs.length === 0 ? (
+      <h2>Transactions</h2>
+      {loadError ? null : loading ? <LedgerLoading rows={4} /> : txs.length === 0 ? (
         <LedgerEmpty title="No transactions for this vendor">
           It fills once payments with a matching name, UPI handle, or alias arrive from CSV or screenshots.
         </LedgerEmpty>
@@ -617,15 +589,15 @@ export function VendorDetail(){
                         : 'led-tag'
                   return (
                     <tr key={t._id} className="led-row-clickable" onClick={()=> nav(`/transactions?highlight=${t._id}`)}>
-                      <td className="led-mono led-nowrap" style={{ fontSize: 11.5 }}>{new Date(t.occurredAt).toLocaleString('en-IN')}</td>
-                      <td className="led-num">{money(t.amountPaise)}</td>
-                      <td onClick={(e)=> e.stopPropagation()}>
+                      <td data-label="Date" className="led-mono led-nowrap" style={{ fontSize: 11.5 }}>{new Date(t.occurredAt).toLocaleString('en-IN')}</td>
+                      <td data-label="Amount" className="led-num"><button className="finance-link" aria-label={`View transaction for ${money(t.amountPaise)}`}>{money(t.amountPaise)}</button></td>
+                      <td data-label="Category" onClick={(e)=> e.stopPropagation()}>
                         {catEditId===t._id ? (
                           <span className="led-row" style={{ alignItems: 'flex-start' }}>
                             <span className="led-stack" style={{ gap: 4 }}>
                               <select value={catVal} onChange={e=> setCatVal(e.target.value)} className="led-input-xs">
                                 <option value="">—</option>
-                                {ALL_CATS.map(c=> <option key={c} value={c}>{c}</option>)}
+                                {categories.map(c=> <option key={c} value={c}>{c}</option>)}
                               </select>
                               <input value={subVal} onChange={e=> setSubVal(e.target.value)} placeholder="subcategory" className="led-input-xs" />
                               <input value={prodVal} onChange={e=> setProdVal(e.target.value)} placeholder="product e.g. paneer" className="led-input-xs" />
@@ -645,11 +617,11 @@ export function VendorDetail(){
                           </button>
                         )}
                       </td>
-                      <td style={{ fontSize: 12 }}>{t.productName || t.lineItems?.[0]?.productName || '—'}</td>
-                      <td className="led-nowrap" style={{ fontSize: 12 }}>{madeBy}</td>
-                      <td className="led-mono led-nowrap">{t.mode}</td>
-                      <td><span className={statusClass}>{t.status.replace('_', ' ')}</span></td>
-                      <td style={{ fontSize: 12 }}>{t.recipient?.name || '—'}</td>
+                      <td data-label="Product" style={{ fontSize: 12 }}>{t.productName || t.lineItems?.[0]?.productName || '—'}</td>
+                      <td data-label="By" className="led-nowrap" style={{ fontSize: 12 }}>{madeBy}</td>
+                      <td data-label="Mode" className="led-mono led-nowrap">{t.mode}</td>
+                      <td data-label="Status"><span className={statusClass}>{t.status.replace('_', ' ')}</span></td>
+                      <td data-label="Recipient" style={{ fontSize: 12 }}>{t.recipient?.name || '—'}</td>
                     </tr>
                   )
                 })}
@@ -663,6 +635,6 @@ export function VendorDetail(){
           </div>
         </div>
       )}
-    </LedgerPage>
+    </div>
   )
 }

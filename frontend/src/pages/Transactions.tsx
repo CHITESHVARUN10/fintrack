@@ -1,3 +1,5 @@
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import './records.css'
 import type { CategorizeResult, CompareData, DuplicateGroup, LedgerSummary, LedgerTransaction, MergeResult, TransactionDetail, Vendor, VendorProduct } from '../types/api'
 import { amountInPaise, datetimeInput, formatCurrency } from '../lib/format'
 import { useConfirmation } from '../hooks/useConfirmation'
@@ -9,7 +11,7 @@ import { transactionService } from '../services/api'
 import { apiClient } from '../services/apiClient'
 import { Icon } from '../components/ui/Icon'
 import { useAuth } from '../context/AuthContext'
-import { LedgerTableScroll, LedgerEmpty, LedgerLoading, LedgerNotice, LedgerOverlay, LedgerPage } from '../components/ledger/LedgerShell'
+import { LedgerTableScroll, LedgerEmpty, LedgerLoading, LedgerNotice, LedgerOverlay } from '../components/ledger/LedgerShell'
 
 import './transactions.css'
 
@@ -194,7 +196,11 @@ export function Transactions() {
     let cancelled = false
     transactionService.get(detailId)
       .then((result) => { if (!cancelled) setDetail(result) })
-      .catch(() => { if (!cancelled) setDetail(null) })
+      .catch(() => { if (!cancelled) {
+        setDetail(null)
+        setDetailId(null)
+        setActionError('Could not open this transaction. Check your access and try again.')
+      } })
     return () => { cancelled = true }
   }, [detailId])
 
@@ -482,60 +488,42 @@ export function Transactions() {
   }
 
   if (!familyId) return (
-    <LedgerPage title="Transactions" className="tx-workspace">
+    <div className="led-page finance-view records tx-workspace">
+      <FinanceCover page="transactions" title="Transactions" detail="Review payments and track spending." />
       <LedgerEmpty title="Set up your family to use the ledger">
         <Link className="led-btn led-btn-sm" to="/settings#family">Create or join a family</Link>
       </LedgerEmpty>
-    </LedgerPage>
+    </div>
   )
 
   const filtersActive = Boolean(fromDate || toDate || modeFilter || categoryFilter || statusFilter || memberFilter || vendorFilter || q)
 
   return (
-    <LedgerPage className="tx-workspace"
-      title="Transactions"
-      action={<button type="button" className="led-btn" onClick={() => {
-        amountField.current?.scrollIntoView({ block: 'center' })
-        amountField.current?.focus({ preventScroll: true })
-      }}><Icon name="add" /> Add transaction</button>}
-      subtitle="Review payments, track spending and reconcile your ledger."
-    >
+    <div className="led-page finance-view records tx-workspace">
+      <FinanceCover page="transactions" title="Transactions"
+        detail={familyView ? 'Shared payments across your family.' : 'Your payments, transfers and cash activity.'}>
+        {summary && !invalidRange && (
+          <div className="finance-metrics">
+            <FinanceMetric label="Actual spend" value={money(summary.actualExpenditurePaise)} note="Expenses including cash" />
+            <FinanceMetric label="Transfers" value={money(summary.internalTransfersPaise)} note="Excluded from spend" />
+            <FinanceMetric label="Withdrawals" value={money(summary.cashWithdrawalsPaise)} note="Cash taken out" />
+            <FinanceMetric label="Total movement" value={money(summary.totalMovementPaise)} />
+          </div>
+        )}
+        <div className="finance-rail">
+          <span>{loading ? 'Loading ledger…' : invalidRange ? 'Check your dates' : `${filtered.length} of ${items.length} entries`}</span>
+          <button type="button" className="finance-btn" onClick={() => {
+            amountField.current?.scrollIntoView({ block: 'center' })
+            amountField.current?.focus({ preventScroll: true })
+          }}><Icon name="add" /> Add transaction</button>
+        </div>
+      </FinanceCover>
       {actionStatus && <LedgerNotice>{actionStatus}</LedgerNotice>}
       {actionError && !detailId && <LedgerNotice tone="error">{actionError}</LedgerNotice>}
       {loadError && <LedgerNotice tone="error">
         {loadError} <button className="led-btn led-btn-white led-btn-sm" onClick={load}>Retry</button>
       </LedgerNotice>}
       {invalidRange && <LedgerNotice tone="error">The end date must be on or after the start date.</LedgerNotice>}
-      {summary && !invalidRange && (
-        <div className="led-grid-4 tx-totals">
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Actual spend</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.actualExpenditurePaise)}</div>
-              <div className="led-kpi-sub">Expenses including cash</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Transfers</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.internalTransfersPaise)}</div>
-              <div className="led-kpi-sub">Excluded from spend</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Withdrawals</span>
-            <div>
-              <div className="led-kpi-val">{money(summary.cashWithdrawalsPaise)}</div>
-              <div className="led-kpi-sub">Cash taken out</div>
-            </div>
-          </div>
-          <div className="led-card-sm led-kpi">
-            <span className="led-label" style={{ color: 'var(--text-secondary)' }}>Total movement</span>
-            <div className="led-kpi-val">{money(summary.totalMovementPaise)}</div>
-          </div>
-        </div>
-      )}
-
       <section className="tx-tools" aria-label="Ledger controls">
       <div className="led-scope-row">
         <div className="tx-switch" role="group" aria-label="Ledger view">
@@ -1094,10 +1082,11 @@ export function Transactions() {
                 </div>
               </div>
             </div>
-            <div className="led-drawer-body">
+            <div className="led-drawer-body" key={detailId}>
               {actionError && <LedgerNotice tone="error">{actionError}</LedgerNotice>}
               {actionStatus && <LedgerNotice>{actionStatus}</LedgerNotice>}
               <div className="tx-receipt">
+                <div className="receipt-meta"><span>{detail.transaction.type.replaceAll('_', ' ')} · {detail.transaction.mode}</span><span>{detail.transaction.status.replaceAll('_', ' ')}</span></div>
                 <span>{detail.transaction.counterpartyName || detail.transaction.recipient?.name || detail.transaction.sender?.name || 'Transaction amount'}</span>
                 <strong>{money(detail.transaction.amountPaise)}</strong>
                 <small>{fmtDate(detail.transaction.occurredAt)}</small>
@@ -1236,7 +1225,7 @@ export function Transactions() {
           </div>
         </LedgerOverlay>
       )})()}
-    </LedgerPage>
+    </div>
   )
 }
 
@@ -1427,6 +1416,7 @@ function SubscriptionLinkBox({ tx, onDone }: { tx: LedgerTransaction; onDone: ()
     }).catch(()=>{})
   }, [tx._id, tx.subscriptionRef])
   const linked = tx.subscriptionRef
+  const linkedId = typeof linked === 'object' && linked ? linked._id || linked.id : linked
   const linkedName = linked ? (typeof linked === 'object' ? (linked.name||'Subscription') : subs.find(s=> String(s.id)===String(linked))?.name || 'Linked') : null
   async function link(){
     if(!selected) { setToast('Pick a subscription'); setTimeout(()=>setToast(null),2000); return }
@@ -1453,6 +1443,7 @@ function SubscriptionLinkBox({ tx, onDone }: { tx: LedgerTransaction; onDone: ()
       {linked ? (
         <div className="led-row">
           <span className="led-tag led-tag-yellow led-tag-cased">Linked: {linkedName}</span>
+          {linkedId && <Link className="receipt-link" to={`/subscriptions/${linkedId}`}>View plan ↗</Link>}
           <button onClick={unlink} disabled={busy} className="led-btn led-btn-white led-btn-sm">Unlink</button>
         </div>
       ) : (
@@ -1474,10 +1465,12 @@ function vendorInfoCategoryChip(detail: TransactionDetail & { vendorInfo?: Vendo
   const v=detail.vendorInfo || detail.transaction?.recipientVendorRef
   if(!v || typeof v === 'string') return null
   const cats=(v.offerings||[]).map((o)=>o.category).join(', ')
-  if(!cats) return null
+  if(!cats && !v._id) return null
   return (
     <div className="led-card-sm" style={{ fontSize: 12, boxShadow: 'none' }}>
-      Vendor offers: <span className="led-strong">{cats}</span> · default <span className="led-strong">{v.primaryCategory||v.category}</span>
+      {v._id && <Link className="receipt-link" to={`/vendors/${v._id}`}>{v.label || 'View vendor'} ↗</Link>}
+      {cats && <>Offers <span className="led-strong">{cats}</span> · </>}
+      Default category <span className="led-strong">{v.primaryCategory || v.category || 'Other'}</span>
       {(v.products||[]).length? <> · sells <span className="led-strong">{v.products.map((p)=> p.name).join(', ')}</span></> : null}
     </div>
   )

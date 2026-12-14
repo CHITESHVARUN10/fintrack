@@ -1,3 +1,5 @@
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import './records.css'
 import { useConfirmation } from '../hooks/useConfirmation'
 import type { PaymentSuggestion } from '../types/api'
 import { toApiError } from '../lib/apiError'
@@ -5,13 +7,12 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { apiClient } from '../services/apiClient'
 import { Icon } from '../components/ui/Icon'
-import { formatCurrency, formatDay } from '../lib/format'
+import { formatCurrency, formatDay, initials } from '../lib/format'
 import {
   PaymentsEmpty,
   PaymentsLoading,
   PaymentsModal,
   PaymentsNotice,
-  PaymentsPage,
 } from '../components/payments/PaymentsKit'
 import type {
   Subscription,
@@ -399,9 +400,13 @@ export function Subscriptions() {
 
   const monthly = useMemo(() => items.filter((s) => s.frequency === 'monthly'), [items])
   const yearly = useMemo(() => items.filter((s) => s.frequency === 'yearly'), [items])
-  const visible = freq === 'monthly' ? monthly : yearly
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const plans = freq === 'monthly' ? monthly : yearly
+  const visible = plans.filter(plan => (!status || plan.status === status)
+    && [plan.name, plan.category, plan.paymentMethod].some(value => value?.toLowerCase().includes(search.trim().toLowerCase())))
   const suffix = freq === 'monthly' ? '/mo' : '/yr'
-  const activeTotal = visible
+  const activeTotal = plans
     .filter((s) => s.status === 'Active')
     .reduce((sum, s) => sum + s.amount, 0)
 
@@ -433,38 +438,35 @@ export function Subscriptions() {
 
   return (
     <>
-      <PaymentsPage
-        title="Subscriptions"
-        subtitle="Monthly and yearly subscription services & billing records."
-        action={
-          <button type="button" className="pmt-btn" onClick={() => setOpen(true)}>
-            <Icon name="add" className="text-lg" />
-            Add Subscription
-          </button>
-        }
-      >
+      <div className="pmt-page finance-view records">
+        <FinanceCover page="subscriptions" title="Subscriptions" detail="Track recurring costs and match payments to your ledger.">
+          <div className="finance-metrics">
+            <FinanceMetric label={`Active ${freq} renewals`} value={formatCurrency(activeTotal) + suffix} note={`Across all ${freq} plans`} />
+            {STATUSES.map(state => <FinanceMetric key={state} label={state} value={plans.filter(plan => plan.status === state).length} />)}
+          </div>
+          <div className="finance-rail">
+            <div className="finance-choice" role="group" aria-label="Billing frequency">
+              {(['monthly', 'yearly'] as const).map(period =>
+                <button key={period} aria-pressed={freq === period} onClick={() => setFreq(period)}>
+                  {period === 'monthly' ? `Monthly (${monthly.length})` : `Yearly (${yearly.length})`}
+                </button>
+              )}
+            </div>
+            <button type="button" className="finance-btn" onClick={() => setOpen(true)}>
+              <Icon name="add" className="text-lg" /> Add Subscription
+            </button>
+          </div>
+        </FinanceCover>
         {feedback && <PaymentsNotice tone={feedback.error ? 'error' : 'info'}>{feedback.text}</PaymentsNotice>}
-        <div className="pmt-tabs" role="tablist" aria-label="Billing frequency">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={freq === 'monthly'}
-            className={`pmt-tab${freq === 'monthly' ? ' is-active' : ''}`}
-            onClick={() => setFreq('monthly')}
-          >
-            Monthly
-            <span className="pmt-tab-count">{monthly.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={freq === 'yearly'}
-            className={`pmt-tab${freq === 'yearly' ? ' is-active' : ''}`}
-            onClick={() => setFreq('yearly')}
-          >
-            Yearly
-            <span className="pmt-tab-count">{yearly.length}</span>
-          </button>
+        <div className="plan-query">
+          <label className="finance-field"><input aria-label="Search subscriptions" placeholder="Search plans" type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
+          <label className="finance-field">
+            <select aria-label="Subscription status" value={status} onChange={e => setStatus(e.target.value)}>
+              <option value="">All statuses</option>
+              {STATUSES.map(state => <option key={state}>{state}</option>)}
+            </select>
+          </label>
+          {(status || search) && <button className="finance-link" onClick={() => { setSearch(''); setStatus('') }}>Clear</button>}
         </div>
 
         {visibleSuggestions.length > 0 && (
@@ -509,14 +511,12 @@ export function Subscriptions() {
           </section>
         )}
 
-        <div className="pmt-grid-3">
+        <div className="record-grid plan-list">
           {visible.map((sub) => (
             <article key={sub.id} className="pmt-item-card">
               <div className="pmt-card-top">
                 <div className="pmt-row" style={{ gap: 10, minWidth: 0 }}>
-                  <span className="pmt-entity-icon">
-                    <Icon name="subscriptions" className="text-base" />
-                  </span>
+                  <span className="record-initials" aria-hidden="true">{initials(sub.name)}</span>
                   <button
                     type="button"
                     className="pmt-name-link break-all-safe"
@@ -529,7 +529,7 @@ export function Subscriptions() {
               </div>
 
               <div className="pmt-row-between">
-                <div className="pmt-mono" style={{ fontSize: 24, fontWeight: 800, letterSpacing: '-0.03em' }}>
+                <div className="plan-price">
                   {formatCurrency(sub.amount)}
                   <span className="pmt-amount-unit">{suffix}</span>
                 </div>
@@ -539,7 +539,7 @@ export function Subscriptions() {
               <div className="pmt-card-meta">
                 <Icon name="event_repeat" className="text-sm" />
                 <span>
-                  Billing on {formatDay(sub.billingDate)}
+                  Bills on the {formatDay(sub.billingDate)}
                   {sub.paymentMethod ? ` · ${sub.paymentMethod}` : ''}
                 </span>
               </div>
@@ -551,7 +551,7 @@ export function Subscriptions() {
                   onClick={() => navigate(`/subscriptions/${sub.id}`)}
                 >
                   <Icon name="visibility" className="text-sm" />
-                  History &amp; Detail
+                  View history
                 </button>
                 <button
                   type="button"
@@ -576,22 +576,12 @@ export function Subscriptions() {
           ))}
 
           {visible.length === 0 && (
-            <PaymentsEmpty title={`No ${freq} subscriptions yet`}>
-              Add one to start tracking its billing schedule and payment history.
+            <PaymentsEmpty title={plans.length ? 'No matching plans' : `No ${freq} subscriptions yet`}>
+              {plans.length ? 'Try a different name or clear the filters.' : 'Add one to track its billing schedule and payment history.'}
             </PaymentsEmpty>
           )}
         </div>
-
-        <div className="pmt-summary">
-          <span className="pmt-summary-label">
-            {freq === 'monthly' ? 'Active monthly renewals' : 'Active yearly renewals'}
-          </span>
-          <span className="pmt-summary-value">
-            {formatCurrency(activeTotal)}
-            {suffix}
-          </span>
-        </div>
-      </PaymentsPage>
+      </div>
 
       <PaymentsModal
         open={modalOpen}

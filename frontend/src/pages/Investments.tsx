@@ -1,3 +1,7 @@
+import { FinanceCover, FinanceMetric } from '../components/ledger/FinanceCover'
+import { FinanceBreakdown } from '../components/ledger/FinanceBreakdown'
+import './records.css'
+import './money.css'
 import { useConfirmation } from '../hooks/useConfirmation'
 import { FinanceTransactions } from '../components/payments/FinanceTransactions'
 import { TaxPaymentsEditor } from '../components/ui/TaxPaymentsEditor'
@@ -5,25 +9,14 @@ import { toApiError } from '../lib/apiError'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { apiClient } from '../services/apiClient'
 import { Icon } from '../components/ui/Icon'
-import { calendarDateLabel, formatCompact, formatCurrency, parseCalendarDate } from '../lib/format'
+import { calendarDateLabel, formatCurrency, parseCalendarDate } from '../lib/format'
 import {
   PaymentsEmpty,
   PaymentsLoading,
   PaymentsModal,
   PaymentsNotice,
-  PaymentsPage,
 } from '../components/payments/PaymentsKit'
 import type { FdMaturityAction, Investment, InvestmentType } from '../types'
-
-type Tab = 'all' | 'stock' | 'mf_sip' | 'fd' | 'real_estate'
-
-const TABS: { key: Tab; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'stock', label: 'Stocks' },
-  { key: 'mf_sip', label: 'Mutual Funds / SIP' },
-  { key: 'fd', label: 'Fixed Deposits' },
-  { key: 'real_estate', label: 'Real Estate' },
-]
 
 const TYPES: InvestmentType[] = ['stock', 'mf_sip', 'fd', 'real_estate', 'other']
 
@@ -40,9 +33,9 @@ const MATURITY_ACTIONS: Record<FdMaturityAction, string> = {
 // asset-class legend (real estate / MF / stock / FD).
 const ASSET_META: Record<string, { label: string; color: string }> = {
   real_estate: { label: 'Real estate', color: 'var(--accent)' },
-  mf_sip: { label: 'MF SIP', color: 'var(--nb-cyan)' },
-  stock: { label: 'Stock', color: 'var(--nb-violet)' },
-  fd: { label: 'FD', color: 'var(--nb-teal)' },
+  mf_sip: { label: 'Mutual funds / SIP', color: 'var(--nb-cyan)' },
+  stock: { label: 'Stocks', color: 'var(--nb-violet)' },
+  fd: { label: 'Fixed deposits', color: 'var(--nb-teal)' },
   other: { label: 'Other', color: 'var(--nb-orange)' },
 }
 
@@ -112,13 +105,6 @@ function gainLoss(inv: Investment) {
 
 const numOrUndef = (v: string): number | undefined =>
   v.trim() === '' ? undefined : Number(v)
-
-// Signed compact form with the sign ahead of the symbol (-₹1.05Cr), matching
-// the prototype's gain/loss readout. formatCompact() would put it after.
-function formatSignedCompact(amount: number): string {
-  const sign = amount < 0 ? '-' : '+'
-  return `${sign}${formatCompact(Math.abs(amount))}`
-}
 
 function toDateInput(value: string | null | undefined): string {
   return value ? String(value).slice(0, 10) : ''
@@ -752,7 +738,7 @@ function InvestmentCard({
       return { label: inv.bankName || 'FIXED DEPOSIT', value: rate }
     }
     return {
-      label: inv.assetType || 'PROPERTY ASSET',
+      label: inv.assetType || meta.label,
       value: inv.notes || '',
     }
   })()
@@ -764,7 +750,7 @@ function InvestmentCard({
       <div>
         <div className="pmt-card-top">
           <div style={{ minWidth: 0 }}>
-            <h2 className="pmt-card-title break-all-safe" style={{ fontSize: 17 }}>
+            <h2 className="pmt-card-title break-all-safe">
               {inv.title}
             </h2>
             <div className="pmt-inv-type">{meta.label.toUpperCase()}</div>
@@ -808,11 +794,11 @@ function InvestmentCard({
         <div className="pmt-inv-vals">
           <div>
             <div className="pmt-inv-label">{inv.investmentType === 'fd' ? 'Maturity value' : 'Current value'}</div>
-            <div className="pmt-inv-val">{inv.investmentType === 'fd' && inv.maturityAmount == null ? '—' : formatCompact(inv.currentValue)}</div>
+            <div className="pmt-inv-val">{inv.investmentType === 'fd' && inv.maturityAmount == null ? '—' : formatCurrency(inv.currentValue)}</div>
           </div>
           <div className="pmt-inv-right">
             <div className="pmt-inv-label">Invested</div>
-            <div className="pmt-inv-val-sm">{formatCompact(inv.totalInvested)}</div>
+            <div className="pmt-inv-val-sm">{formatCurrency(inv.totalInvested)}</div>
           </div>
         </div>
         <div className="pmt-row-between" style={{ marginTop: 10 }}>
@@ -829,7 +815,7 @@ function InvestmentCard({
 
 export function Investments() {
   const confirmAction = useConfirmation()
-  const [tab, setTab] = useState<Tab>('all')
+  const [tab, setTab] = useState<string | null>(null)
   const [today] = useState(() => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }))
   const [items, setItems] = useState<Investment[]>([])
   const [loading, setLoading] = useState(true)
@@ -839,7 +825,6 @@ export function Investments() {
   const [ledgerItem, setLedgerItem] = useState<Investment | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [activeAsset, setActiveAsset] = useState<string | null>(null)
 
   const load = useCallback(() => Promise.resolve().then(async () => {
     setLoading(true);
@@ -848,6 +833,7 @@ export function Investments() {
       // KPIs describe every holding, not only the selected tab.
       const res = await apiClient.get('/investments')
       setError(null)
+      setTab(null)
       setItems(((res.data ?? []) as Record<string, unknown>[]).map(normalizeInvestment))
     } catch (err: unknown) {
       const msg = toApiError(err).response?.data?.error ?? 'Could not load investments.'
@@ -893,25 +879,12 @@ export function Investments() {
     return acc
   }, [items])
 
-  const allocation = useMemo(
-    () =>
-      ALLOC_ORDER.map((key) => ({
-        key,
-        label: ASSET_META[key].label,
-        color: ASSET_META[key].color,
-        value: totalsByType[key],
-        pct: currentValue > 0 ? (totalsByType[key] / currentValue) * 100 : 0,
-      })),
-    [totalsByType, currentValue],
-  )
-
-  const nonZero = allocation.filter((a) => a.value > 0)
-  const filtered = tab === 'all' ? items : items.filter((x) => x.investmentType === tab)
-
-  const activeAlloc = activeAsset ? allocation.find((a) => a.key === activeAsset) : null
-  const allocReadout = activeAlloc
-    ? `${activeAlloc.label.toUpperCase()} · ${activeAlloc.pct.toFixed(1)}% (${formatCompact(activeAlloc.value)})`
-    : `TOTAL PORTFOLIO · ${formatCompact(currentValue)}`
+  const allocation = ALLOC_ORDER.map(key => ({
+    key,
+    ...ASSET_META[key],
+    value: totalsByType[key],
+  }))
+  const filtered = tab ? items.filter(item => item.investmentType === tab) : items
 
   const modalOpen = open || !!editing
   const formId = 'pmt-investment-form'
@@ -941,74 +914,25 @@ export function Investments() {
 
   return (
     <>
-      <PaymentsPage
-        title="Investments"
-        subtitle="Stocks, mutual funds, FDs & real estate."
-        action={
-          <button type="button" className="pmt-btn" onClick={() => setOpen(true)}>
-            <Icon name="add" className="text-lg" />
-            Add Investment
-          </button>
-        }
-      >
-        <div className="pmt-tabs" role="tablist" aria-label="Asset class">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              role="tab"
-              aria-selected={tab === t.key}
-              className={`pmt-tab${tab === t.key ? ' is-active' : ''}`}
-              onClick={() => setTab(t.key)}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Portfolio allocation by asset class — live values, flat fills. */}
-        <section className="pmt-viz" aria-label="Portfolio allocation by asset class">
-          <div className="pmt-viz-head">
-            <span className="pmt-viz-title">Portfolio allocation by asset class</span>
-            <span className="pmt-readout">{allocReadout}</span>
+      <div className="pmt-page finance-view records money-view">
+        <FinanceCover page="investments" title="Investments" detail="Track your holdings, deposits and their latest recorded values.">
+          <div className="finance-metrics">
+            <FinanceMetric label="Current value" value={formatCurrency(currentValue)} note="Entire portfolio" />
+            <FinanceMetric label="Invested" value={formatCurrency(totalInvested)} />
+            <FinanceMetric label="Gain / loss" value={(gain > 0 ? '+' : '') + formatCurrency(gain)}
+              note={totalInvested > 0 ? `${(gain / totalInvested * 100).toFixed(1)}% of invested value` : undefined} />
+            <FinanceMetric label="Holdings" value={items.length} />
           </div>
-
-          {nonZero.length > 0 && currentValue > 0 ? (
-            <>
-              <div className="pmt-track" role="presentation">
-                {nonZero.map((a) => (
-                  <div
-                    key={a.key}
-                    className="pmt-seg"
-                    style={{
-                      width: `${Math.max(2.5, a.pct)}%`,
-                      background: a.color,
-                      opacity: activeAsset === null || activeAsset === a.key ? 1 : 0.3,
-                    }}
-                  />
-                ))}
-              </div>
-              <div className="pmt-legend">
-                {allocation.map((a) => (
-                  <span
-                    key={a.key}
-                    className={`pmt-legend-item${activeAsset === a.key ? ' is-active' : ''}`}
-                    onMouseEnter={() => setActiveAsset(a.key)}
-                    onMouseLeave={() => setActiveAsset(null)}
-                  >
-                    <span className="pmt-swatch" style={{ background: a.color }} />
-                    {a.label} {a.pct.toFixed(1)}% ({formatCompact(a.value)})
-                  </span>
-                ))}
-              </div>
-            </>
-          ) : (
-            <p className="pmt-tiny">No valued holdings yet.</p>
-          )}
-        </section>
-
+          <div className="finance-rail">
+            <span>Choose an asset class to filter your holdings.</span>
+            <button type="button" className="finance-btn" onClick={() => setOpen(true)}>
+              <Icon name="add" className="text-lg" /> Add Investment
+            </button>
+          </div>
+        </FinanceCover>
+        {items.length > 0 && <FinanceBreakdown title="Portfolio allocation" segments={allocation} selected={tab} onChange={setTab} />}
         {deleteError && <PaymentsNotice tone="error">{deleteError}</PaymentsNotice>}
-        <div className="pmt-grid-3">
+        <div className="record-grid">
           {filtered.map((inv) => (
             <InvestmentCard
               key={inv.id}
@@ -1028,22 +952,7 @@ export function Investments() {
           )}
         </div>
 
-        {/* Portfolio summary KPI row */}
-        <div className="pmt-grid-3">
-          <div className="pmt-card pmt-summary-kpi">
-            <span className="pmt-label" style={{ color: 'var(--text-secondary)' }}>Invested</span>
-            <div className="pmt-kpi-val">{formatCompact(totalInvested)}</div>
-          </div>
-          <div className="pmt-card-yellow pmt-summary-kpi">
-            <span className="pmt-label">Current value</span>
-            <div className="pmt-kpi-val">{formatCompact(currentValue)}</div>
-          </div>
-          <div className="pmt-card-cyan pmt-summary-kpi">
-            <span className="pmt-label">Total gain / loss</span>
-            <div className="pmt-kpi-val">{formatSignedCompact(gain)}</div>
-          </div>
-        </div>
-      </PaymentsPage>
+      </div>
 
       {ledgerItem && (ledgerItem.investmentType === 'fd' || ledgerItem.investmentType === 'stock') &&
         <FinanceTransactions kind={ledgerItem.investmentType} id={ledgerItem.id} name={ledgerItem.title} onClose={() => setLedgerItem(null)} />}
